@@ -184,8 +184,17 @@ public class AppActivity extends BridgeActivity {
      * is already running; the engine then brings the native UI back to the front itself (web app → openNativeUi). Must
      * be called from an Activity context so AppActivity (singleTask) joins the same task, directly below the native UI.
      */
+    private static volatile long lastEnsure = 0;
+
     public static void ensureEngine(Context starter) {
         if (alive || current != null) return;
+        // Debounce: a low-memory device destroys the engine while the native UI covers it; relaunching it on every
+        // native onStart then thrashes (engine → covers native → destroyed → relaunch …), which keeps cancelling the
+        // native socket. The native crypto core is a process-wide singleton that survives the engine's death, so one
+        // launch is enough to set things up; after that, let the native UI stand alone rather than fight for the engine.
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastEnsure < 20_000) return;
+        lastEnsure = now;
         Intent intent = new Intent(starter, AppActivity.class);
         if (!(starter instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         starter.startActivity(intent);

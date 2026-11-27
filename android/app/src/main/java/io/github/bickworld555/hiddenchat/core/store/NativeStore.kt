@@ -203,13 +203,25 @@ class NativeStore private constructor(private val db: SQLiteDatabase, private va
      * from the next WebView mirror. No-op (no bump) when the chat is not in the list, so nothing flickers.
      */
     fun bumpChatForIncoming(chatId: String, preview: String, time: String) = exclusive {
-        val exists = db.rawQuery("SELECT 1 FROM chats WHERE id = ? LIMIT 1", arrayOf(chatId)).use { it.moveToNext() }
-        if (!exists) return@exclusive
         val top = db.rawQuery("SELECT MIN(position) FROM chats", null).use { if (it.moveToNext()) it.getInt(0) else 0 }
-        db.execSQL(
-            "UPDATE chats SET preview = ?, time = ?, unread = unread + 1, position = ? WHERE id = ?",
-            arrayOf(preview, time, top - 1, chatId),
-        )
+        val exists = db.rawQuery("SELECT 1 FROM chats WHERE id = ? LIMIT 1", arrayOf(chatId)).use { it.moveToNext() }
+        if (exists) {
+            db.execSQL(
+                "UPDATE chats SET preview = ?, time = ?, unread = unread + 1, position = ? WHERE id = ?",
+                arrayOf(preview, time, top - 1, chatId),
+            )
+        } else {
+            // First message from a NEW contact while native owns the socket: the WebView mirror that normally creates
+            // the chat row is not running (it's backgrounded/stopped), so create it here — otherwise the chat is absent
+            // from the native list even though its messages persist and the conversation opens via search. Use the saved
+            // contact's name/avatar if we have one, else the account id; a later WebView catch-up or name mirror refines it.
+            val (name, avatar) = db.rawQuery("SELECT name, avatar FROM contacts WHERE id = ? LIMIT 1", arrayOf(chatId))
+                .use { if (it.moveToNext()) Pair(it.getString(0), it.getString(1)) else Pair(chatId, "") }
+            db.execSQL(
+                "INSERT INTO chats(id, name, preview, time, unread, position, avatar) VALUES(?, ?, ?, ?, 1, ?, ?)",
+                arrayOf(chatId, name, preview, time, top - 1, avatar),
+            )
+        }
         bump()
     }
 
