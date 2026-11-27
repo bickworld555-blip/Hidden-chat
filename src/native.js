@@ -109,6 +109,9 @@ export const nativeOpenUi = () => invoke('openNativeUi');
 // Phase 1 native onboarding: pull a pending auth result the native AuthScreen handed over (durable across a frozen
 // WebView). Returns the exact /api/v1/auth/register|login body as a string, once, then the native side clears it.
 export async function nativeTakePendingAuth() { const result = await invoke('takePendingAuth'); return typeof result?.raw === 'string' ? result.raw : ''; }
+// Phase 4 native call buttons: pull a voice/video call the native conversation asked to start (durable across a frozen
+// WebView). Returns { peerId, mode } with peerId '' when none; the web runs its normal initiateCall on it.
+export async function nativeTakePendingUiCall() { const result = await invoke('takePendingUiCall'); return (result && typeof result.peerId === 'string' && result.peerId) ? { peerId: result.peerId, mode: result.mode === 'video' ? 'video' : 'audio' } : null; }
 // Checklist item 1: whether native owns the single foreground relay socket for this install (socket_owner sub-flag AND
 // a native E2E core); a setter; the handover callback the WebView calls once it has suspended its own socket (so native
 // opens the one online connection); and the route for a frame the suspended WebView sends. Default off — a crypto path

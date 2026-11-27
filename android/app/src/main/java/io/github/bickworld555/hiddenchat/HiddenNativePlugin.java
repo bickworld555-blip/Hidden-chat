@@ -1874,6 +1874,25 @@ public class HiddenNativePlugin extends Plugin {
         call.resolve(new JSObject().put("raw", raw == null ? "" : raw));
     }
 
+    /**
+     * The web pulls a call the native conversation asked to start (durable so a frozen WebView never loses it). Returns
+     * { peerId, mode } once then clears it, or { peerId: "" } when there is none. The web runs its normal initiateCall.
+     */
+    @PluginMethod
+    public void takePendingUiCall(PluginCall call) {
+        java.util.Map<String, Object> pending = NativeUiBridge.INSTANCE.takePendingCall();
+        JSObject result = new JSObject();
+        if (pending == null) {
+            result.put("peerId", "");
+        } else {
+            Object peerId = pending.get("peerId");
+            Object mode = pending.get("mode");
+            result.put("peerId", peerId == null ? "" : peerId.toString());
+            result.put("mode", mode == null ? "audio" : mode.toString());
+        }
+        call.resolve(result);
+    }
+
     @PluginMethod
     public void nativeUiAllowed(PluginCall call) {
         // Native-first build: the Compose UI is ON by default. The send/receive path still bridges through the WebView's

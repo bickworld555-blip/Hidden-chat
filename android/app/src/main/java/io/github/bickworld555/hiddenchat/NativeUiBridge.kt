@@ -99,4 +99,29 @@ object NativeUiBridge {
         pendingAuth = null
         return raw
     }
+
+    /** A call the native UI asked to start but the (possibly frozen) WebView has not consumed yet: {peerId, mode}. */
+    @Volatile
+    var pendingCall: Map<String, Any?>? = null
+
+    /**
+     * Start an outgoing voice/video call to `peerId` from the native conversation. The WebView engine owns call
+     * signaling and the call screen (and the media, via the native engine when `hm_native_calls` is on), so this just
+     * asks it to place the call through the SAME path a missed-call "call back" uses (App.jsx initiateCall). Stored
+     * durably (the native UI covers/freezes the WebView, so a live emit can be dropped) and also emitted; the native
+     * side brings the WebView to the front right after, and the web consumes this on becoming visible.
+     */
+    fun requestCall(peerId: String, video: Boolean) {
+        if (peerId.isEmpty()) return
+        val data = mapOf("peerId" to peerId, "mode" to if (video) "video" else "audio")
+        pendingCall = data
+        emitter?.emit("callBack", data)
+    }
+
+    /** The web consumes a pending native-UI call (on becoming visible); returns it once, then clears it. */
+    fun takePendingCall(): Map<String, Any?>? {
+        val call = pendingCall
+        pendingCall = null
+        return call
+    }
 }

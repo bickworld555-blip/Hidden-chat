@@ -151,6 +151,12 @@ fun ConversationScreen(
     // Item 4 disappearing: the chat's current timer in seconds (0 = off), and a callback to change it (Off/24h/7d/90d).
     disappearSeconds: Long = 0,
     onSetDisappear: (Long) -> Unit = {},
+    // Phase 4 calls: a voice and a video call action in the header, shown only when `canCall` (direct chats). They start
+    // the call through the normal call flow (the WebView engine owns signaling + the call screen; media is native when
+    // hm_native_calls is on, else the WebView's). Default off/no-op so groups and older hosts show no call buttons.
+    canCall: Boolean = false,
+    onVoiceCall: () -> Unit = {},
+    onVideoCall: () -> Unit = {},
 ) {
     var draft by remember { mutableStateOf("") }
     // Item 4 multi-select: the ids of the messages currently selected (empty = not in selection mode). Kept as ids and
@@ -219,6 +225,15 @@ fun ConversationScreen(
                         }
                     },
                     actions = {
+                        // Phase 4 calls: voice + video call actions for a direct chat.
+                        if (canCall) {
+                            IconButton(onClick = onVideoCall) {
+                                Text("📹", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp)
+                            }
+                            IconButton(onClick = onVoiceCall) {
+                                Text("📞", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp)
+                            }
+                        }
                         // Item 4 disappearing: the ⏱ menu to set this chat's timer.
                         var timerMenu by remember { mutableStateOf(false) }
                         IconButton(onClick = { timerMenu = true }) {

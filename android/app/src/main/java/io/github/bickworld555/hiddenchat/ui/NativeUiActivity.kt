@@ -341,6 +341,19 @@ class NativeUiActivity : FragmentActivity() {
                                     }, "native-disappear").start()
                                 }
                             },
+                            // Phase 4 calls: voice/video for a direct chat. The native UI has no call engine of its own,
+                            // so it asks the WebView engine to place the call (the same initiateCall a missed-call
+                            // "call back" uses) and brings the WebView to the front so its call screen shows. The call's
+                            // media runs natively when hm_native_calls is on, else on the WebView — the button is the same.
+                            canCall = !isGroup,
+                            onVoiceCall = {
+                                NativeUiBridge.requestCall(current.id, false)
+                                io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                            },
+                            onVideoCall = {
+                                NativeUiBridge.requestCall(current.id, true)
+                                io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                            },
                         )
                     }
                 }

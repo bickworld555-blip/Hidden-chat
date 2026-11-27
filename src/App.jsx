@@ -24,7 +24,7 @@ import { applyGroupChange, GROUP_CHANGE_EVENTS } from './groupChanges.js';
 import { cachedGroupDetails } from './groupCache.js';
 import { applyGroupCall, withRunningCall } from './groupCalls.js';
 import { notificationNames } from './notificationNames.js';
-import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
+import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakePendingUiCall, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
 import { setNativeCallsEnabled } from './nativeRtc.js';
 import { nativeMediaKind } from './nativeMediaKind.js';
 
@@ -474,6 +474,7 @@ export default function App() {
   // WebView once signed in. Off by default, so every account keeps the WebView UI until a rollout turns it on.
   useEffect(() => {
     if (!nativeShell() || !sessionToken) return;
+    if (callBusy()) return; // a call (placed from the native UI) owns the WebView screen — don't cover it with the native UI
     nativeUiAllowed().then((allowed) => { if (allowed) nativeOpenUi().catch(() => {}); }).catch(() => {});
   }, [sessionToken]);
   // A message request accepted (here or on another device): the XMPP receipts held for that person go out.
@@ -510,6 +511,15 @@ export default function App() {
           if (result && result.user && result.token) { acceptSession(result); return; } // engine does the crypto; no bounce
         }
       } catch { /* fall through to showing the native UI */ }
+      // Phase 4: a voice/video call the native conversation asked to start — place it through the normal call flow and
+      // stay in the WebView (the call screen is the WebView's); do NOT bounce back to the native UI.
+      try {
+        const pendingCall = await nativeTakePendingUiCall();
+        if (pendingCall) { callStartingRef.current = Date.now(); initiateCallRef.current?.(pendingCall.peerId, pendingCall.mode); return; }
+      } catch { /* fall through */ }
+      // Don't cover the WebView while a call is live or being placed — the call screen is the WebView's; bringing the
+      // native UI forward would hide it (and backgrounding the WebView stalls the call). Native returns once it ends.
+      if (callBusy()) return;
       if (!authReady) return;
       try { if (await nativeUiAllowed()) await nativeOpenUi(); } catch { /* native UI off or unavailable */ }
     };
@@ -601,6 +611,13 @@ export default function App() {
   const groupCallJoinRef = useRef(new Map());
   const callStartTimeRef = useState(() => ({ current: null }))[0];
   const callRef = useRef(null);
+  // Phase 4 native call buttons: set the moment the native UI hands off a call, BEFORE the async initiateCall sets
+  // callRef, so the native-first auto-open never covers the WebView call screen in the gap while the call is set up.
+  const callStartingRef = useRef(0);
+  // True while a call is live or being placed — used to keep the native-first UI from covering the WebView call screen.
+  function callBusy() {
+    return (callRef.current && !TERMINAL_STATUSES.includes(callRef.current.status)) || (Date.now() - callStartingRef.current < 15000);
+  }
   callRef.current = call;
   // Over-the-air web updates (src/otaUpdates.js): confirm this copy started properly, then look for a newer signed
   // bundle for the next start, never during a call.
@@ -1365,7 +1382,7 @@ export default function App() {
   }, [userId]);
 
   useEffect(() => onNative('callBack', ({ peerId, mode } = {}) => {
-    if (typeof peerId === 'string' && peerId) initiateCallRef.current?.(peerId, mode === 'video' ? 'video' : 'audio');
+    if (typeof peerId === 'string' && peerId) { callStartingRef.current = Date.now(); initiateCallRef.current?.(peerId, mode === 'video' ? 'video' : 'audio'); }
   }), []);
 
   async function initiateCall(peerId, mode) {
