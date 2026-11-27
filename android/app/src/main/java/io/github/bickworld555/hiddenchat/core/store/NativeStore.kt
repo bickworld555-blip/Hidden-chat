@@ -161,6 +161,23 @@ class NativeStore private constructor(private val db: SQLiteDatabase, private va
         bump()
     }
 
+    /**
+     * Remove one chat and its messages from the native store (the native "delete chat" action). The server owns the
+     * delete (POST /api/v1/chats/<id>/delete) and broadcasts it to every device, so the engine converges too; this just
+     * makes the native UI drop the thread immediately. Removes both a web-confirmed (native=0) and native-originated
+     * (native=1) row so a deleted chat does not linger or get re-mirrored.
+     */
+    fun deleteChat(chatId: String) = exclusive {
+        if (chatId.isEmpty()) return@exclusive
+        db.execSQL("DELETE FROM chats WHERE id = ?", arrayOf(chatId))
+        db.execSQL("DELETE FROM chat_messages WHERE chat_id = ?", arrayOf(chatId))
+        // The FTS5 index is keyed by rowid (no chat_id column): drop its rows via the full_messages rowids BEFORE those
+        // rows go, exactly as applyFullMessages/clearChats does.
+        if (ftsAvailable) db.execSQL("DELETE FROM full_messages_fts WHERE rowid IN (SELECT rowid FROM full_messages WHERE chat_id = ?)", arrayOf(chatId))
+        db.execSQL("DELETE FROM full_messages WHERE chat_id = ?", arrayOf(chatId))
+        bump()
+    }
+
     /** The mirrored chat list for the native UI, in saved (most-recent-first) order. */
     fun chats(): List<ChatRecord> = exclusive {
         val out = ArrayList<ChatRecord>()

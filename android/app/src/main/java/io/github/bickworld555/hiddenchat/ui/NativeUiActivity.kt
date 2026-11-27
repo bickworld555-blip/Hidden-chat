@@ -503,10 +503,27 @@ class NativeUiActivity : FragmentActivity() {
                             // UI updates optimistically; the authoritative state reflects on the next mirror.
                             canManage = !isGroup,
                             isBlocked = blockedPeer,
-                            onBlock = { NativeUiBridge.requestContactAction(current.id, "block", null); blockedPeer = true; toast("Contact blocked") },
-                            onUnblock = { NativeUiBridge.requestContactAction(current.id, "unblock", null); blockedPeer = false; toast("Contact unblocked") },
-                            onReport = { NativeUiBridge.requestContactAction(current.id, "report", null); blockedPeer = true; toast("Report sent · contact blocked") },
-                            onDeleteChat = { NativeUiBridge.requestContactAction(current.id, "delete", null); openChat = null; toast("Chat deleted") },
+                            // Phase 1 contact management is now NATIVE-first: the server (the single source of truth —
+                            // it enforces blocks and broadcasts deletes to every device) is mutated directly via
+                            // NativeContacts, so the engine converges on its next reconcile and there is no split-brain.
+                            // The UI updates optimistically; each falls back to the audited WebView owner only if the
+                            // native server call fails. Off the main thread (network).
+                            onBlock = {
+                                val id = current.id; blockedPeer = true; toast("Contact blocked")
+                                Thread({ if (!io.github.bickworld555.hiddenchat.NativeContacts.block(applicationContext, id)) NativeUiBridge.requestContactAction(id, "block", null) }, "native-block").start()
+                            },
+                            onUnblock = {
+                                val id = current.id; blockedPeer = false; toast("Contact unblocked")
+                                Thread({ if (!io.github.bickworld555.hiddenchat.NativeContacts.unblock(applicationContext, id)) NativeUiBridge.requestContactAction(id, "unblock", null) }, "native-unblock").start()
+                            },
+                            onReport = {
+                                val id = current.id; blockedPeer = true; toast("Report sent · contact blocked")
+                                Thread({ if (!io.github.bickworld555.hiddenchat.NativeContacts.report(applicationContext, id, null)) NativeUiBridge.requestContactAction(id, "report", null) }, "native-report").start()
+                            },
+                            onDeleteChat = {
+                                val id = current.id; openChat = null; toast("Chat deleted")
+                                Thread({ if (!io.github.bickworld555.hiddenchat.NativeContacts.delete(applicationContext, id)) NativeUiBridge.requestContactAction(id, "delete", null) }, "native-delete-chat").start()
+                            },
                         )
                     }
                 }

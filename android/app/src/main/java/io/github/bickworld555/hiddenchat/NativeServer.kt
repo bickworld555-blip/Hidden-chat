@@ -51,6 +51,20 @@ class NativeServer private constructor(private val origin: String, private val t
     fun postJson(path: String, body: Map<String, Any?>): Map<String, Any?>? =
         request(Request.Builder().url(origin + path).post(Json.stringify(body).toRequestBody(jsonType)))
 
+    /** A JSON POST whose success is judged by HTTP STATUS, not a body (e.g. /api/v1/users/<id>/report returns 2xx with
+     *  an empty body — like the web's `response.ok` check). Returns the HTTP status, or 0 on failure. */
+    fun postStatus(path: String, body: Map<String, Any?>): Int {
+        val request = Request.Builder().url(origin + path).post(Json.stringify(body).toRequestBody(jsonType))
+            .header("Authorization", "Bearer $token")
+            .header(ClientVersion.HEADER, ClientVersion.PROTOCOL.toString())
+            .build()
+        return try {
+            client.newCall(request).execute().use { it.code }
+        } catch (failed: Exception) {
+            0
+        }
+    }
+
     /** A GET whose body is raw bytes (e.g. an attachment's ciphertext at /api/v1/media/<id>), or null on failure. */
     fun getBytes(path: String): ByteArray? {
         val request = Request.Builder().url(origin + path).get()
@@ -128,6 +142,19 @@ class NativeServer private constructor(private val origin: String, private val t
     /** A DELETE (e.g. revoking a linked device at /api/v1/me/sessions/<id>). Returns the HTTP status, or 0 on failure. */
     fun deletePath(path: String): Int {
         val request = Request.Builder().url(origin + path).delete()
+            .header("Authorization", "Bearer $token")
+            .header(ClientVersion.HEADER, ClientVersion.PROTOCOL.toString())
+            .build()
+        return try {
+            client.newCall(request).execute().use { it.code }
+        } catch (failed: Exception) {
+            0
+        }
+    }
+
+    /** A PUT with an empty body (e.g. blocking a contact at /api/v1/blocks/<id>). Returns the HTTP status, or 0 on failure. */
+    fun putPath(path: String): Int {
+        val request = Request.Builder().url(origin + path).put(ByteArray(0).toRequestBody(null))
             .header("Authorization", "Bearer $token")
             .header(ClientVersion.HEADER, ClientVersion.PROTOCOL.toString())
             .build()
