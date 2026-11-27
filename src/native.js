@@ -112,6 +112,9 @@ export async function nativeTakePendingAuth() { const result = await invoke('tak
 // Phase 4 native call buttons: pull a voice/video call the native conversation asked to start (durable across a frozen
 // WebView). Returns { peerId, mode } with peerId '' when none; the web runs its normal initiateCall on it.
 export async function nativeTakePendingUiCall() { const result = await invoke('takePendingUiCall'); return (result && typeof result.peerId === 'string' && result.peerId) ? { peerId: result.peerId, mode: result.mode === 'video' ? 'video' : 'audio' } : null; }
+// Phase 1 native self sign-out: pull a sign-out the native Settings asked for (durable across a frozen WebView).
+// Returns true once when one is pending; the web then runs its audited logout for the current account.
+export async function nativeTakePendingSignOut() { const result = await invoke('takePendingSignOut'); return Boolean(result && result.pending); }
 // Checklist item 1: whether native owns the single foreground relay socket for this install (socket_owner sub-flag AND
 // a native E2E core); a setter; the handover callback the WebView calls once it has suspended its own socket (so native
 // opens the one online connection); and the route for a frame the suspended WebView sends. Default off — a crypto path

@@ -24,7 +24,7 @@ import { applyGroupChange, GROUP_CHANGE_EVENTS } from './groupChanges.js';
 import { cachedGroupDetails } from './groupCache.js';
 import { applyGroupCall, withRunningCall } from './groupCalls.js';
 import { notificationNames } from './notificationNames.js';
-import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakePendingUiCall, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
+import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakePendingUiCall, nativeTakePendingSignOut, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
 import { setNativeCallsEnabled } from './nativeRtc.js';
 import { nativeMediaKind } from './nativeMediaKind.js';
 
@@ -163,6 +163,7 @@ import { applyAppBadge, maybeRemind, showSendFailure, showSystemNotification, vi
 import { badgeCount, unseenMissedCalls, useNotificationSettings } from './notificationSettings.js';
 import { hiddenByBlock, isBlocked } from './blocking.js';
 import { fetchBlocks } from './blocksApi.js';
+import { deleteChatOnServer } from './chatApi.js';
 import { activityFromEvent } from './typing.js';
 import { SIGNALING_RESTORED, TERMINAL_STATUSES } from './callEngine.js';
 import { callOutcome } from './callLogRows.js';
@@ -403,7 +404,31 @@ export default function App() {
         await apiFetch('/api/v1/scheduled', { method: 'POST', headers: { Authorization: 'Bearer ' + sessionToken }, body: JSON.stringify({ receiverId: chatId, content: sealed, sendAt }) });
       } catch { /* scheduling failed; surfaced on the next list fetch */ }
     });
-    return () => { offSend?.(); offSchedule?.(); };
+    // Phase 1 native self sign-out: run the SAME audited logout the WebView uses for the current account (server
+    // logout + native E2E key wipe + session clear). The native UI polls for the cleared session and returns to its
+    // onboarding screen; the engine stays headless behind it.
+    const offSignOut = onNative('nativeUiSignOut', () => { logoutRef.current?.(); });
+    // Phase 1 native contact management: block/unblock/report/delete a direct chat through the audited owner (the web
+    // store + the report endpoint), so the server block list, local block periods, delete and reconcile stay in one
+    // place and mirror back to the native UI.
+    const offContact = onNative('nativeUiContact', async ({ chatId, action, reason } = {}) => {
+      if (!chatId) return;
+      const store = useChatStore.getState();
+      try {
+        if (action === 'block') await store.blockChat(chatId);
+        else if (action === 'unblock') await store.unblockChat(chatId);
+        else if (action === 'report') {
+          if (sessionToken) {
+            await apiFetch(`/api/v1/users/${encodeURIComponent(chatId)}/report`, { method: 'POST', headers: { Authorization: 'Bearer ' + sessionToken }, body: JSON.stringify({ reason: typeof reason === 'string' ? reason : '' }) });
+          }
+          await store.blockChat(chatId); // reporting also blocks, mirroring the WebView's report flow
+        } else if (action === 'delete') {
+          const { kept } = await deleteChatOnServer(sessionToken, chatId);
+          store.deleteChat(chatId, { kept });
+        }
+      } catch { /* action failed; the native UI reflects the unchanged state on its next mirror */ }
+    });
+    return () => { offSend?.(); offSchedule?.(); offSignOut?.(); offContact?.(); };
   }, [sessionToken]);
   // Step 5 data seam: the native UI opened a chat — load its message window from this device's store (if the start-up
   // window did not reach it) and mirror it, so the native conversation shows messages instead of "No messages".
@@ -517,6 +542,11 @@ export default function App() {
         const pendingCall = await nativeTakePendingUiCall();
         if (pendingCall) { callStartingRef.current = Date.now(); initiateCallRef.current?.(pendingCall.peerId, pendingCall.mode); return; }
       } catch { /* fall through */ }
+      // Phase 1: a sign-out the native Settings asked for — run the audited logout (backstop to the live handler, in
+      // case a frozen WebView dropped the emit). The native UI returns to onboarding once the session is cleared.
+      try {
+        if (await nativeTakePendingSignOut()) { logoutRef.current?.(); return; }
+      } catch { /* fall through */ }
       // Don't cover the WebView while a call is live or being placed — the call screen is the WebView's; bringing the
       // native UI forward would hide it (and backgrounding the WebView stalls the call). Native returns once it ends.
       if (callBusy()) return;
@@ -614,6 +644,9 @@ export default function App() {
   // Phase 4 native call buttons: set the moment the native UI hands off a call, BEFORE the async initiateCall sets
   // callRef, so the native-first auto-open never covers the WebView call screen in the gap while the call is set up.
   const callStartingRef = useRef(0);
+  // Phase 1 native self sign-out: lets the native-UI bridge handler (registered in an early effect) call the audited
+  // logout, which is defined further down. Kept in a ref so the handler always calls the current closure.
+  const logoutRef = useRef(null);
   // True while a call is live or being placed — used to keep the native-first UI from covering the WebView call screen.
   function callBusy() {
     return (callRef.current && !TERMINAL_STATUSES.includes(callRef.current.status)) || (Date.now() - callStartingRef.current < 15000);
@@ -1538,6 +1571,8 @@ export default function App() {
   }
 
   const logout = () => removeAccountFromDevice(userId);
+  logoutRef.current = logout; // the native-UI sign-out bridge handler calls this
+
   // Signed out from another device: drop this account here too (its token no longer works).
   revokedRef.current = () => removeAccountFromDevice(userId);
 

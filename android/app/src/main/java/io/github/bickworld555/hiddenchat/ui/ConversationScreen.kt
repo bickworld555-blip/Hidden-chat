@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -157,6 +159,15 @@ fun ConversationScreen(
     canCall: Boolean = false,
     onVoiceCall: () -> Unit = {},
     onVideoCall: () -> Unit = {},
+    // Phase 1 contact management: a ⋮ menu (direct chats only) with block/unblock, report and delete-chat. The actions
+    // run through the WebView engine's audited owner (store.blockChat/unblockChat/deleteChat + the report endpoint), so
+    // the block list, delete and reconcile stay in one place; `isBlocked` drives the block/unblock label. Default off.
+    canManage: Boolean = false,
+    isBlocked: Boolean = false,
+    onBlock: () -> Unit = {},
+    onUnblock: () -> Unit = {},
+    onReport: () -> Unit = {},
+    onDeleteChat: () -> Unit = {},
 ) {
     var draft by remember { mutableStateOf("") }
     // Item 4 multi-select: the ids of the messages currently selected (empty = not in selection mode). Kept as ids and
@@ -244,6 +255,40 @@ fun ConversationScreen(
                                 DropdownMenuItem(
                                     text = { Text(if (seconds == disappearSeconds) "✓ $label" else label) },
                                     onClick = { onSetDisappear(seconds); timerMenu = false },
+                                )
+                            }
+                        }
+                        // Phase 1 contact management: ⋮ overflow with block/unblock, report and delete-chat (direct chats).
+                        if (canManage) {
+                            var menu by remember { mutableStateOf(false) }
+                            var confirm by remember { mutableStateOf("") } // "report" | "delete" | ""
+                            IconButton(onClick = { menu = true }) {
+                                Text("⋮", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp)
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (isBlocked) {
+                                    DropdownMenuItem(text = { Text("Unblock contact") }, onClick = { menu = false; onUnblock() })
+                                } else {
+                                    DropdownMenuItem(text = { Text("Block contact") }, onClick = { menu = false; onBlock() })
+                                }
+                                DropdownMenuItem(text = { Text("Report contact") }, onClick = { menu = false; confirm = "report" })
+                                DropdownMenuItem(text = { Text("Delete chat") }, onClick = { menu = false; confirm = "delete" })
+                            }
+                            if (confirm == "report") {
+                                AlertDialog(
+                                    onDismissRequest = { confirm = "" },
+                                    title = { Text("Report $title?") },
+                                    text = { Text("Hidden Messenger will get this report, and $title is blocked.") },
+                                    confirmButton = { TextButton(onClick = { confirm = ""; onReport() }) { Text("Report & block", color = MaterialTheme.colorScheme.error) } },
+                                    dismissButton = { TextButton(onClick = { confirm = "" }) { Text("Cancel") } },
+                                )
+                            } else if (confirm == "delete") {
+                                AlertDialog(
+                                    onDismissRequest = { confirm = "" },
+                                    title = { Text("Delete this chat?") },
+                                    text = { Text("The messages are removed from this account on all your devices. This can't be undone.") },
+                                    confirmButton = { TextButton(onClick = { confirm = ""; onDeleteChat() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+                                    dismissButton = { TextButton(onClick = { confirm = "" }) { Text("Cancel") } },
                                 )
                             }
                         }

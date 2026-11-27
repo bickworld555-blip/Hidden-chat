@@ -1893,6 +1893,16 @@ public class HiddenNativePlugin extends Plugin {
         call.resolve(result);
     }
 
+    /**
+     * The web pulls a sign-out the native Settings asked for (durable so a frozen WebView never loses it). Returns
+     * { pending: true } once then clears it; the web then runs its audited logout for the current account.
+     */
+    @PluginMethod
+    public void takePendingSignOut(PluginCall call) {
+        boolean pending = NativeUiBridge.INSTANCE.takePendingSignOut();
+        call.resolve(new JSObject().put("pending", pending));
+    }
+
     @PluginMethod
     public void nativeUiAllowed(PluginCall call) {
         // Native-first build: the Compose UI is ON by default. The send/receive path still bridges through the WebView's

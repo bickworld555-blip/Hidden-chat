@@ -23,6 +23,30 @@ class NativeServer private constructor(private val origin: String, private val t
     override fun putJson(path: String, body: Map<String, Any?>): Map<String, Any?>? =
         request(Request.Builder().url(origin + path).put(Json.stringify(body).toRequestBody(jsonType)))
 
+    /** A JSON PATCH (e.g. updating the display name at /api/v1/me); returns the parsed JSON response or null. */
+    fun patchJson(path: String, body: Map<String, Any?>): Map<String, Any?>? =
+        request(Request.Builder().url(origin + path).patch(Json.stringify(body).toRequestBody(jsonType)))
+
+    /**
+     * A PUT whose body is raw bytes (e.g. the profile photo at /api/v1/me/avatar, which takes the image bytes with the
+     * image's own Content-Type, not JSON); returns the parsed JSON response or null. Mirrors the web avatar.js PUT.
+     */
+    fun putBytes(path: String, bytes: ByteArray, contentType: String): Map<String, Any?>? {
+        val media = (contentType.ifBlank { "application/octet-stream" }).toMediaType()
+        val request = Request.Builder().url(origin + path).put(bytes.toRequestBody(media))
+            .header("Authorization", "Bearer $token")
+            .header(ClientVersion.HEADER, ClientVersion.PROTOCOL.toString())
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                val body = response.body
+                if (!response.isSuccessful || body == null) null else Json.map(Json.parse(body.string()))
+            }
+        } catch (failed: Exception) {
+            null
+        }
+    }
+
     /** A JSON POST (e.g. /api/v1/queue/ack), used by the native background group fetch. */
     fun postJson(path: String, body: Map<String, Any?>): Map<String, Any?>? =
         request(Request.Builder().url(origin + path).post(Json.stringify(body).toRequestBody(jsonType)))

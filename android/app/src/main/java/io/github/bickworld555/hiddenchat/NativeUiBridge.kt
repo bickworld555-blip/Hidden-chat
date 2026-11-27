@@ -124,4 +124,42 @@ object NativeUiBridge {
         pendingCall = null
         return call
     }
+
+    /** A sign-out the native Settings asked for but the (possibly frozen) WebView has not run yet. */
+    @Volatile
+    var pendingSignOut: Boolean = false
+
+    /**
+     * Phase 1 native self sign-out: ask the WebView engine to run its audited logout for the current account (server
+     * logout + native E2E key wipe + session clear). The engine owns the session (relay:session, accounts, E2E keys),
+     * so sign-out runs there, not natively, to avoid a half-cleared session. Durable (stored + emitted) like the auth
+     * handoff, so a frozen WebView never loses it; the native UI then waits for the session to disappear and returns to
+     * onboarding. The native side does NOT bring the engine forward — the engine stays headless behind the native UI.
+     */
+    fun requestSignOut() {
+        pendingSignOut = true
+        emitter?.emit("nativeUiSignOut", emptyMap())
+    }
+
+    /** The web consumes a pending sign-out (on becoming visible); returns true once, then clears it. */
+    fun takePendingSignOut(): Boolean {
+        val pending = pendingSignOut
+        pendingSignOut = false
+        return pending
+    }
+
+    /**
+     * Phase 1 contact management: ask the WebView engine to block/unblock/report/delete a direct chat through its
+     * audited owner (store.blockChat/unblockChat/deleteChat + the report endpoint), so the server block list, the local
+     * block periods, the delete and the reconcile all stay in one place and mirror back to the native UI. `action` is
+     * "block" | "unblock" | "report" | "delete"; `reason` is carried for a report. No crypto, no session change.
+     */
+    fun requestContactAction(chatId: String, action: String, reason: String? = null) {
+        if (chatId.isEmpty() || action.isEmpty()) return
+        val data = HashMap<String, Any?>()
+        data["chatId"] = chatId
+        data["action"] = action
+        if (!reason.isNullOrEmpty()) data["reason"] = reason
+        emitter?.emit("nativeUiContact", data)
+    }
 }

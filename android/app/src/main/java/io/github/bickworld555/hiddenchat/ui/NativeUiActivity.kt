@@ -99,6 +99,18 @@ class NativeUiActivity : FragmentActivity() {
                 var screen by remember { mutableStateOf("chats") }
                 var locked by remember { mutableStateOf(NativeSecurity.appLockOn(applicationContext)) }
                 var accountId by remember { mutableStateOf("") }
+                // Phase 1 self sign-out: set true after asking the engine to log out; the effect below waits for the
+                // session to disappear, then reflects it (signed out → onboarding; an account-switch keeps us in).
+                var signingOut by remember { mutableStateOf(false) }
+                LaunchedEffect(signingOut) {
+                    if (!signingOut) return@LaunchedEffect
+                    var waited = 0
+                    while (io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext) && waited < 8000) {
+                        kotlinx.coroutines.delay(300); waited += 300
+                    }
+                    signedIn.value = io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)
+                    signingOut = false
+                }
                 var secureScreen by remember { mutableStateOf(NativeSecurity.secureScreenOn(applicationContext)) }
                 var appLock by remember { mutableStateOf(NativeSecurity.appLockOn(applicationContext)) }
                 // Phase 5: the system photo picker (no runtime permission). The picked photo is encrypted, uploaded and
@@ -110,6 +122,16 @@ class NativeUiActivity : FragmentActivity() {
                     if (picked != null && chatId != null) {
                         Thread({ NativeMediaSend.sendPhoto(applicationContext, chatId, picked, viewOnce = viewOnce) }, "native-photo").start()
                     }
+                }
+                // Phase 1 profile photo: the picked image is downscaled and uploaded (PUT /api/v1/me/avatar) off the main
+                // thread; bumping profileReload re-fetches the Profile screen so the new photo shows. No crypto.
+                var profileReload by remember { mutableStateOf(0) }
+                val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
+                    if (picked != null) Thread({
+                        val bytes = io.github.bickworld555.hiddenchat.NativeAvatar.readScaled(applicationContext, picked)
+                        val saved = bytes != null && io.github.bickworld555.hiddenchat.NativeProfile.updateAvatar(applicationContext, bytes, "image/jpeg") != null
+                        mainHandler.post { if (saved) profileReload++ else toast("Couldn't update your photo.") }
+                    }, "native-avatar").start()
                 }
 
                 LaunchedEffect(Unit) {
@@ -171,6 +193,9 @@ class NativeUiActivity : FragmentActivity() {
 
                 val current = openChat
                 when {
+                    // Phase 1 self sign-out in progress: a brief gate while the engine runs the audited logout; once the
+                    // session is cleared, signedIn flips and the whole signed-in tree unmounts to the onboarding screen.
+                    signingOut -> SigningOutScreen()
                     // Native app-lock gate (Phase 1): nothing shows until the phone's biometrics / device credential
                     // confirm. Prompts AppSecurity through NativeSecurity; a success clears the lock for this session.
                     locked -> UnlockScreen(onPrompt = {
@@ -179,7 +204,18 @@ class NativeUiActivity : FragmentActivity() {
                         }
                     })
                     screen == "devices" -> LinkedDevicesScreen(onBack = { screen = "settings" })
-                    screen == "profile" -> ProfileScreen(accountId, onBack = { screen = "settings" })
+                    screen == "profile" -> ProfileScreen(
+                        accountId = accountId,
+                        reloadKey = profileReload,
+                        onPickPhoto = { avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onRemovePhoto = {
+                            Thread({
+                                val removed = io.github.bickworld555.hiddenchat.NativeProfile.removeAvatar(applicationContext)
+                                mainHandler.post { if (removed) profileReload++ else toast("Couldn't remove your photo.") }
+                            }, "native-avatar-rm").start()
+                        },
+                        onBack = { screen = "settings" },
+                    )
                     screen == "contacts" -> ContactsScreen(
                         contacts,
                         onOpen = { contact ->
@@ -198,6 +234,7 @@ class NativeUiActivity : FragmentActivity() {
                         onOpenProfile = { screen = "profile" },
                         onOpenContacts = { screen = "contacts" },
                         onOpenDevices = { screen = "devices" },
+                        onSignOut = { NativeUiBridge.requestSignOut(); signingOut = true },
                         onBack = { screen = "chats" },
                     )
                     // Item 4 forwarding + multi-select: pick a target chat, then send each chosen message there with the
@@ -235,6 +272,14 @@ class NativeUiActivity : FragmentActivity() {
                         // own yet. Both flow over the native-owned socket, so they are inert unless native owns it.
                         val typing by NativeTyping.activity.collectAsState()
                         val isGroup = current.id.startsWith("group:")
+                        // Phase 1 contact management: whether this peer is currently blocked, read from the server block
+                        // list (drives the ⋮ menu's block/unblock label). Direct chats only; re-read on chat change.
+                        var blockedPeer by remember(current.id) { mutableStateOf(false) }
+                        LaunchedEffect(current.id) {
+                            blockedPeer = if (isGroup) false else withContext(Dispatchers.IO) {
+                                runCatching { io.github.bickworld555.hiddenchat.NativeContacts.isBlocked(applicationContext, current.id) }.getOrDefault(false)
+                            }
+                        }
                         val typingSender = remember(current.id) {
                             NativeTypingSender(current.id) { frame -> NativeForegroundSocket.sendRawFrame(frame.toString()) }
                         }
@@ -354,6 +399,15 @@ class NativeUiActivity : FragmentActivity() {
                                 NativeUiBridge.requestCall(current.id, true)
                                 io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
                             },
+                            // Phase 1 contact management: block/unblock/report/delete this direct chat through the
+                            // engine's audited owner (store.blockChat/unblockChat/deleteChat + the report endpoint). The
+                            // UI updates optimistically; the authoritative state reflects on the next mirror.
+                            canManage = !isGroup,
+                            isBlocked = blockedPeer,
+                            onBlock = { NativeUiBridge.requestContactAction(current.id, "block", null); blockedPeer = true; toast("Contact blocked") },
+                            onUnblock = { NativeUiBridge.requestContactAction(current.id, "unblock", null); blockedPeer = false; toast("Contact unblocked") },
+                            onReport = { NativeUiBridge.requestContactAction(current.id, "report", null); blockedPeer = true; toast("Report sent · contact blocked") },
+                            onDeleteChat = { NativeUiBridge.requestContactAction(current.id, "delete", null); openChat = null; toast("Chat deleted") },
                         )
                     }
                 }
@@ -400,6 +454,11 @@ class NativeUiActivity : FragmentActivity() {
         } else {
             NativeSendSocket.stop()
         }
+    }
+
+    /** A short confirmation toast for a native-UI action (profile photo, contact management). Main thread only. */
+    private fun toast(message: String) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun readChats(store: NativeStore?): List<ChatRowData> = try {

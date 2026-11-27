@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -17,10 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +51,7 @@ fun SettingsScreen(
     onOpenProfile: () -> Unit,
     onOpenContacts: () -> Unit,
     onOpenDevices: () -> Unit,
+    onSignOut: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -102,6 +108,31 @@ fun SettingsScreen(
                     Text("Account: $accountId", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
                 Text("Hidden Messenger${if (version.isNotBlank()) " · v$version" else ""}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            }
+
+            // Sign out of THIS device: hands off to the engine's audited logout (server logout + native E2E key wipe +
+            // session clear), after a confirmation so a stray tap never ends the session. The native UI returns to the
+            // onboarding screen once the session is gone.
+            var confirmSignOut by remember { mutableStateOf(false) }
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 0.5.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { confirmSignOut = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                Text("Sign out", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+            }
+            if (confirmSignOut) {
+                AlertDialog(
+                    onDismissRequest = { confirmSignOut = false },
+                    title = { Text("Sign out?") },
+                    text = { Text("You'll need your password to sign back in on this device. Your chats stay on your other devices.") },
+                    confirmButton = {
+                        TextButton(onClick = { confirmSignOut = false; onSignOut() }) {
+                            Text("Sign out", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+                )
             }
             Spacer(Modifier.height(16.dp))
         }
