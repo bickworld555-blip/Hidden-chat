@@ -45,6 +45,7 @@ fun SettingsScreen(
     unlockAvailable: Boolean,
     onOpenProfile: () -> Unit,
     onOpenContacts: () -> Unit,
+    onOpenDevices: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -74,6 +75,8 @@ fun SettingsScreen(
             NavRow("Profile", "Your name, username and account ID", onOpenProfile)
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 0.5.dp)
             NavRow("Contacts", "People you can message", onOpenContacts)
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 0.5.dp)
+            NavRow("Linked devices", "Where you're signed in", onOpenDevices)
 
             SectionLabel("Privacy")
             ToggleRow(

@@ -24,7 +24,7 @@ import { applyGroupChange, GROUP_CHANGE_EVENTS } from './groupChanges.js';
 import { cachedGroupDetails } from './groupCache.js';
 import { applyGroupCall, withRunningCall } from './groupCalls.js';
 import { notificationNames } from './notificationNames.js';
-import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
+import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
 import { setNativeCallsEnabled } from './nativeRtc.js';
 import { nativeMediaKind } from './nativeMediaKind.js';
 
@@ -495,6 +495,29 @@ export default function App() {
   const [fatalError, setFatalError] = useState('');
   const [mobileListOpen, setMobileListOpen] = useState(true);
   const [authReady, setAuthReady] = useState(false);
+  // Phase 1 native-first entry: the native UI is the launcher, so when this (headless) engine becomes visible we first
+  // consume any auth result the native AuthScreen handed over — BEFORE bringing the native UI forward — so a native
+  // sign-in is never lost to a frozen WebView, and the engine (not native) runs the audited acceptSession → E2E
+  // key/device-list registration + session (nativeSetSession writes RelaySession, which flips the native UI to the
+  // chat list). With no pending auth, bring the native UI forward: it shows onboarding when signed out, chats when in.
+  useEffect(() => {
+    if (!nativeShell()) return undefined;
+    const handoffOrShowNative = async () => {
+      try {
+        const raw = await nativeTakePendingAuth();
+        if (raw) {
+          let result; try { result = JSON.parse(raw); } catch { result = null; }
+          if (result && result.user && result.token) { acceptSession(result); return; } // engine does the crypto; no bounce
+        }
+      } catch { /* fall through to showing the native UI */ }
+      if (!authReady) return;
+      try { if (await nativeUiAllowed()) await nativeOpenUi(); } catch { /* native UI off or unavailable */ }
+    };
+    handoffOrShowNative();
+    const onVisible = () => { if (document.visibilityState === 'visible') handoffOrShowNative(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [authReady, sessionToken]);
   const [mobileActiveTab, setMobileActiveTab] = useState(initialTabFromUrl);
   const [call, setCall] = useState(null);
   // End-to-end encryption (src/e2e/): this device's keys are created and published once signed in; every message

@@ -156,8 +156,11 @@ test('one brand mark everywhere: the in-app mark draws the app icon; the shield 
 
 test('app icons: one launcher alias per icon, the default keeps the old component name, the proxy applies at start', () => {
   const manifest = readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
-  assert.match(manifest, /<activity-alias\s+android:name="\.MainActivity"\s+android:targetActivity="\.AppActivity"[\s\S]*?android:enabled="true"/);
+  // Phase 1 native-first: the icon aliases keep their component names (so the icon switcher is unchanged) but now
+  // target the native UI (NativeUiActivity), which boots the WebView engine underneath. The default stays enabled.
+  assert.match(manifest, /<activity-alias\s+android:name="\.MainActivity"\s+android:targetActivity="\.ui\.NativeUiActivity"[\s\S]*?android:enabled="true"/);
   for (const alias of ['IconMidnight', 'IconTeal']) assert.match(manifest, new RegExp(`android:name="\\.${alias}"[\\s\\S]*?android:enabled="false"`));
+  for (const alias of ['MainActivity', 'IconMidnight', 'IconTeal']) assert.match(manifest, new RegExp(`android:name="\\.${alias}"\\s+android:targetActivity="\\.ui\\.NativeUiActivity"`), `${alias} targets the native UI`);
   assert.equal((manifest.match(/android\.intent\.category\.LAUNCHER/g) ?? []).length, 3, 'only the aliases are launchers');
   assert.deepEqual(APP_ICONS.map((icon) => icon.id), ['default', 'midnight', 'teal']);
   const plugin = readFileSync(new URL('../android/app/src/main/java/io/github/bickworld555/hiddenchat/HiddenNativePlugin.java', import.meta.url), 'utf8');

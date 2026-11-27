@@ -106,6 +106,9 @@ export const nativeSetCallsRollout = (enabled) => invoke('setNativeCallsRollout'
 export async function nativeUiAllowed() { const result = await invoke('nativeUiAllowed'); return Boolean(result?.allowed); }
 export const nativeSetUiRollout = (enabled) => invoke('setNativeUiRollout', { enabled: Boolean(enabled) });
 export const nativeOpenUi = () => invoke('openNativeUi');
+// Phase 1 native onboarding: pull a pending auth result the native AuthScreen handed over (durable across a frozen
+// WebView). Returns the exact /api/v1/auth/register|login body as a string, once, then the native side clears it.
+export async function nativeTakePendingAuth() { const result = await invoke('takePendingAuth'); return typeof result?.raw === 'string' ? result.raw : ''; }
 // Checklist item 1: whether native owns the single foreground relay socket for this install (socket_owner sub-flag AND
 // a native E2E core); a setter; the handover callback the WebView calls once it has suspended its own socket (so native
 // opens the one online connection); and the route for a frame the suspended WebView sends. Default off — a crypto path

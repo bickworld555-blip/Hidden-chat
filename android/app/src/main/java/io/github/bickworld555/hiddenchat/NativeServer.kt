@@ -101,6 +101,19 @@ class NativeServer private constructor(private val origin: String, private val t
         }
     }
 
+    /** A DELETE (e.g. revoking a linked device at /api/v1/me/sessions/<id>). Returns the HTTP status, or 0 on failure. */
+    fun deletePath(path: String): Int {
+        val request = Request.Builder().url(origin + path).delete()
+            .header("Authorization", "Bearer $token")
+            .header(ClientVersion.HEADER, ClientVersion.PROTOCOL.toString())
+            .build()
+        return try {
+            client.newCall(request).execute().use { it.code }
+        } catch (failed: Exception) {
+            0
+        }
+    }
+
     private fun request(builder: Request.Builder): Map<String, Any?>? {
         val request = builder
             .header("Authorization", "Bearer $token")

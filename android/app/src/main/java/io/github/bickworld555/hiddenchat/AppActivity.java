@@ -177,6 +177,33 @@ public class AppActivity extends BridgeActivity {
         return alive;
     }
 
+    /**
+     * Phase 1 native-first launcher: the native UI (NativeUiActivity) is the launcher, but the full messaging engine
+     * (auth, the online socket, E2E, the native-store mirror) is this WebView. NativeUiActivity calls this on start to
+     * make sure the engine is running underneath it. Starts only when no engine is alive, so it never bounces one that
+     * is already running; the engine then brings the native UI back to the front itself (web app → openNativeUi). Must
+     * be called from an Activity context so AppActivity (singleTask) joins the same task, directly below the native UI.
+     */
+    public static void ensureEngine(Context starter) {
+        if (alive || current != null) return;
+        Intent intent = new Intent(starter, AppActivity.class);
+        if (!(starter instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        starter.startActivity(intent);
+    }
+
+    /**
+     * Phase 1 native onboarding: bring the WebView engine to the front so it resumes and runs the audited session setup
+     * for a native sign-in (the OS freezes it while the native UI covers it). The native AuthScreen calls this right
+     * after handing over the auth result (NativeUiBridge.requestAuth stores it durably); the engine pulls the pending
+     * result on becoming visible, activates the session, writes RelaySession, then brings the native UI back
+     * (web app → openNativeUi). singleTask → an existing instance is reused (onNewIntent), not duplicated.
+     */
+    public static void bringToFront(Context starter) {
+        Intent intent = new Intent(starter, AppActivity.class);
+        if (!(starter instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        starter.startActivity(intent);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // One writer at a time: a background page still running (BackgroundHost) finishes the message in hand and

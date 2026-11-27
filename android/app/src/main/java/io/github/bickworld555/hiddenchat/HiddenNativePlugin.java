@@ -1863,6 +1863,17 @@ public class HiddenNativePlugin extends Plugin {
      * place of the WebView for this account. Separate from the call/E2E flags; the native UI is still incomplete
      * (e.g. sending), so it ships behind this switch until it is ready and verified.
      */
+    /**
+     * Phase 1 native onboarding: the web pulls a pending auth result the native AuthScreen handed over (durable so a
+     * frozen WebView never loses it). Returns { raw } once (the exact /api/v1/auth/register|login body) then clears it,
+     * or { raw: "" } when there is none. The web runs the audited acceptSession on it.
+     */
+    @PluginMethod
+    public void takePendingAuth(PluginCall call) {
+        String raw = NativeUiBridge.INSTANCE.takePendingAuth();
+        call.resolve(new JSObject().put("raw", raw == null ? "" : raw));
+    }
+
     @PluginMethod
     public void nativeUiAllowed(PluginCall call) {
         // Native-first build: the Compose UI is ON by default. The send/receive path still bridges through the WebView's

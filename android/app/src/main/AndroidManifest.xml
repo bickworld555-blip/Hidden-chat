@@ -50,10 +50,14 @@
         </activity>
 
         <!-- The launcher entry, one per app icon (Settings › Appearance › App icon; HiddenNativePlugin.setAppIcon). Exactly
-             one is enabled. ".MainActivity" is the default so a home-screen icon from before keeps working. -->
+             one is enabled. ".MainActivity" is the default so a home-screen icon from before keeps working. Phase 1
+             native-first: all three aliases now target the native UI (NativeUiActivity), which boots the WebView engine
+             (AppActivity.ensureEngine) underneath — the home-screen icon opens the native shell / native onboarding,
+             not the WebView. AppActivity keeps its own share (SEND) and deep-link (VIEW) filters and is no longer a
+             launcher target. -->
         <activity-alias
             android:name=".MainActivity"
-            android:targetActivity=".AppActivity"
+            android:targetActivity=".ui.NativeUiActivity"
             android:label="@string/title_activity_main"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
@@ -68,7 +72,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconMidnight"
-            android:targetActivity=".AppActivity"
+            android:targetActivity=".ui.NativeUiActivity"
             android:label="@string/title_activity_main"
             android:icon="@mipmap/ic_launcher_midnight"
             android:roundIcon="@mipmap/ic_launcher_midnight_round"
@@ -83,7 +87,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconTeal"
-            android:targetActivity=".AppActivity"
+            android:targetActivity=".ui.NativeUiActivity"
             android:label="@string/title_activity_main"
             android:icon="@mipmap/ic_launcher_teal"
             android:roundIcon="@mipmap/ic_launcher_teal_round"
@@ -118,8 +122,10 @@
             android:turnScreenOn="true"
             android:exported="false" />
 
-        <!-- Step 5: the native (Compose) UI. exported=false and no launcher intent, so the app still starts in the
-             WebView; reachable only for a device test via `am start -n <pkg>/.ui.NativeUiActivity`. -->
+        <!-- Phase 1 native-first: the native (Compose) UI is the launcher target (via the icon aliases above). It boots
+             the WebView engine (AppActivity.ensureEngine) underneath and shows the chat list when signed in or the
+             native onboarding (AuthScreen) when signed out. exported=false: the public entry is the exported alias, so
+             other apps cannot launch it directly. -->
         <activity
             android:name=".ui.NativeUiActivity"
             android:theme="@style/AppTheme.NoActionBar"

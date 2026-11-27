@@ -39,11 +39,44 @@ class NativeUiActivity : FragmentActivity() {
     // Starting the native-owned socket is deferred ~600ms after the UI becomes visible, so the WebView (which suspends
     // its own socket on the same visibility change) closes first and the two never both decrypt the same message.
     private val startSocket = Runnable { NativeForegroundSocket.start(applicationContext) }
+    // Phase 1 native-first: whether an account session exists. Signed out → the native AuthScreen; signed in → the UI.
+    // The WebView engine still owns the session (it writes RelaySession); this only reflects its presence. Set true
+    // optimistically when the native AuthScreen hands a successful auth result to the engine, and re-read on start.
+    private val signedIn = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        signedIn.value = io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)
+        // The messaging engine is the WebView (auth, socket, E2E). As the launcher, make sure it is running underneath.
+        io.github.bickworld555.hiddenchat.AppActivity.ensureEngine(this)
         setContent {
             HiddenTheme {
+                val authed by signedIn.collectAsState()
+                // After a native sign-in the session (RelaySession) is written by the engine a moment later; poll for it
+                // while signed out so the UI switches from onboarding to the chat list as soon as the sign-in is
+                // confirmed — robust whether the engine brought us forward before or after it wrote the session. Declared
+                // at the top level (not inside the early-return branch, where it would be dropped) and keyed on `authed`
+                // so it stops once signed in.
+                LaunchedEffect(authed) {
+                    while (!authed) {
+                        if (io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)) { signedIn.value = true; break }
+                        kotlinx.coroutines.delay(400)
+                    }
+                }
+                if (!authed) {
+                    // Native onboarding: collects credentials, calls /api/v1/auth/* natively, hands the server's exact
+                    // result to the WebView engine (which runs the audited key/device-list registration + session).
+                    AuthScreen(onAuthenticated = { raw ->
+                        val ok = NativeUiBridge.requestAuth(raw)
+                        // Bring the WebView engine to the front so it resumes and runs the audited acceptSession (E2E
+                        // key/device-list registration + session). It pulls the durable pending result on becoming
+                        // visible, writes RelaySession, then brings the native UI back (openNativeUi) — onStart then
+                        // flips signedIn from a REAL session. No optimistic flip: we wait for the engine to confirm.
+                        io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                        ok
+                    })
+                    return@HiddenTheme
+                }
                 val store = remember { NativeStore.get(applicationContext) }
                 // Re-read whenever the store changes (the web app mirrors new chats/messages in); never on the main thread.
                 val version by (store?.changes ?: remember { MutableStateFlow(0L) }).collectAsState()
@@ -133,7 +166,7 @@ class NativeUiActivity : FragmentActivity() {
                 BackHandler(enabled = showNewChat) { showNewChat = false }
                 BackHandler(enabled = forwardingMessages.isNotEmpty()) { forwardingMessages = emptyList() }
                 // Native shell: a sub-screen returns to Settings; Settings returns to the chat list.
-                BackHandler(enabled = !locked && (screen == "profile" || screen == "contacts")) { screen = "settings" }
+                BackHandler(enabled = !locked && (screen == "profile" || screen == "contacts" || screen == "devices")) { screen = "settings" }
                 BackHandler(enabled = !locked && screen == "settings") { screen = "chats" }
 
                 val current = openChat
@@ -145,6 +178,7 @@ class NativeUiActivity : FragmentActivity() {
                             if (ok) locked = false
                         }
                     })
+                    screen == "devices" -> LinkedDevicesScreen(onBack = { screen = "settings" })
                     screen == "profile" -> ProfileScreen(accountId, onBack = { screen = "settings" })
                     screen == "contacts" -> ContactsScreen(
                         contacts,
@@ -163,6 +197,7 @@ class NativeUiActivity : FragmentActivity() {
                         unlockAvailable = NativeSecurity.unlockStatus(applicationContext) == "available",
                         onOpenProfile = { screen = "profile" },
                         onOpenContacts = { screen = "contacts" },
+                        onOpenDevices = { screen = "devices" },
                         onBack = { screen = "chats" },
                     )
                     // Item 4 forwarding + multi-select: pick a target chat, then send each chosen message there with the
@@ -319,6 +354,9 @@ class NativeUiActivity : FragmentActivity() {
     // WebView takes the socket back when the native UI is hidden. Otherwise the legacy write-only NativeSendSocket.
     override fun onStart() {
         super.onStart()
+        // Keep the WebView engine alive underneath, and reflect a session that appeared (e.g. right after native auth).
+        io.github.bickworld555.hiddenchat.AppActivity.ensureEngine(this)
+        if (io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)) signedIn.value = true
         val owns = NativeForegroundSocket.owns(applicationContext)
         android.util.Log.i("NFS", "NativeUiActivity.onStart owns=$owns")
         if (owns) {
@@ -331,6 +369,13 @@ class NativeUiActivity : FragmentActivity() {
         } else {
             NativeSendSocket.start(applicationContext)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The engine may have written the session (after a native sign-in) while we were covered; reflect it now so the
+        // UI is on the chat list when the native UI returns to the front, not still on the onboarding screen.
+        if (io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)) signedIn.value = true
     }
 
     override fun onStop() {

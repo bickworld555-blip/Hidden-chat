@@ -69,4 +69,34 @@ object NativeUiBridge {
     fun requestSocketHandover(active: Boolean) {
         emitter?.emit("nativeSocketHandover", mapOf("active" to active))
     }
+
+    /** The last auth result handed over but not yet consumed by the WebView engine (durable across a frozen WebView). */
+    @Volatile
+    var pendingAuth: String? = null
+
+    /**
+     * Phase 1 native onboarding: hand the server's EXACT session result (the raw JSON body of a successful
+     * /api/v1/auth/register or /login) to the WebView engine, which runs the audited `acceptSession` — activating the
+     * session and performing the E2E key/device-list registration. The native side did only the HTTP; all crypto and
+     * session setup stay in the one audited owner. `raw` is passed through verbatim (the web does JSON.parse) so no
+     * field is lost in a re-serialization.
+     *
+     * Delivery is durable: the native UI covers (and the OS freezes) the WebView, so a live `emit` can be dropped. The
+     * result is STORED here and also emitted; the web pulls it with `takePendingAuth` as soon as it becomes visible
+     * (the native side brings the WebView to the front right after this), so the handoff cannot be lost to a freeze.
+     * Returns false only when the bridge is not wired at all (no WebView loaded yet).
+     */
+    fun requestAuth(raw: String): Boolean {
+        if (raw.isBlank()) return false
+        pendingAuth = raw
+        emitter?.emit("nativeAuth", mapOf("raw" to raw))
+        return emitter != null
+    }
+
+    /** The web calls this (when it becomes visible) to consume a pending auth result; returns it once, then clears it. */
+    fun takePendingAuth(): String? {
+        val raw = pendingAuth
+        pendingAuth = null
+        return raw
+    }
 }
