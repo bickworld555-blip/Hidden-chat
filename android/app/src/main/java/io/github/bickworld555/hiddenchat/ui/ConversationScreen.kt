@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.bickworld555.hiddenchat.ui.theme.bubbleInkColor
+import io.github.bickworld555.hiddenchat.ui.theme.bubbleMetaColor
+import io.github.bickworld555.hiddenchat.ui.theme.incomingBubbleColor
+import io.github.bickworld555.hiddenchat.ui.theme.outgoingBubbleColor
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
@@ -805,8 +809,8 @@ private fun VoiceNoteBubble(media: MediaData, mine: Boolean) {
     val durationMs = if (isThis && playback.durationMs > 0) playback.durationMs else totalSeconds * 1000
     val positionMs = if (isThis) playback.positionMs else 0
     val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val onColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val playedColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+    val onColor = bubbleInkColor()
+    val playedColor = MaterialTheme.colorScheme.primary
     val unplayedColor = onColor.copy(alpha = 0.3f)
     var decrypting by remember { mutableStateOf(false) }
 
@@ -835,7 +839,7 @@ private fun VoiceNoteBubble(media: MediaData, mine: Boolean) {
     ) {
         Box(
             modifier = Modifier.size(40.dp).clip(CircleShape)
-                .background(if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                .background(bubbleInkColor().copy(alpha = 0.12f))
                 .clickable { onPlayPause() },
             contentAlignment = Alignment.Center,
         ) {
@@ -890,7 +894,7 @@ private fun DocumentBubble(media: MediaData, mine: Boolean) {
     val mime = info?.third ?: ""
     val ext = filename.substringAfterLast('.', "").uppercase(java.util.Locale.US).take(5).ifEmpty { "FILE" }
     var status by remember { mutableStateOf("") } // "" | loading | error | nohandler
-    val onColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val onColor = bubbleInkColor()
 
     fun open() {
         if (status == "loading") return
@@ -914,7 +918,7 @@ private fun DocumentBubble(media: MediaData, mine: Boolean) {
 
     Row(
         modifier = Modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(8.dp))
-            .background(if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .background(bubbleInkColor().copy(alpha = 0.06f))
             .clickable { open() }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -992,7 +996,7 @@ private fun AlbumMessageBubble(items: List<MessageRowData>) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                    .background(if (mine) outgoingBubbleColor() else incomingBubbleColor())
                     .padding(4.dp),
             ) {
                 Column {
@@ -1000,7 +1004,7 @@ private fun AlbumMessageBubble(items: List<MessageRowData>) {
                     if (caption.isNotEmpty()) {
                         Text(
                             caption,
-                            color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            color = bubbleInkColor(),
                             fontSize = 14.sp,
                             modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
                         )
@@ -1008,7 +1012,7 @@ private fun AlbumMessageBubble(items: List<MessageRowData>) {
                     if (time.isNotEmpty()) {
                         Text(
                             time,
-                            color = (if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.7f),
+                            color = bubbleMetaColor(),
                             fontSize = 10.sp,
                             modifier = Modifier.align(Alignment.End).padding(top = 2.dp, end = 4.dp, bottom = 2.dp),
                         )
@@ -1039,12 +1043,12 @@ private fun LinkPreviewCard(preview: LinkPreviewData, mine: Boolean) {
             }.getOrNull()
         }
     }
-    val tint = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val tint = bubbleInkColor()
     Column(
         modifier = Modifier
             .padding(bottom = 4.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .background(bubbleInkColor().copy(alpha = 0.06f))
             .clickable {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(preview.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             },
@@ -1099,7 +1103,7 @@ private fun disappearLabel(seconds: Long): String = when (seconds) {
  *  copy and an already-opened one are inert. */
 @Composable
 private fun ViewOnceBubble(mine: Boolean, opened: Boolean, onOpen: () -> Unit) {
-    val ink = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val ink = bubbleInkColor()
     val label = when { opened -> "Opened"; mine -> "Photo · view once"; else -> "Tap to view once" }
     androidx.compose.foundation.layout.Row(
         modifier = Modifier.clickable(enabled = !mine && !opened) { onOpen() }.padding(vertical = 4.dp),
@@ -1122,7 +1126,7 @@ private fun StickerBubble(sticker: StickerItem, mine: Boolean) {
         if (sticker.caption.isNotEmpty()) {
             Text(
                 sticker.caption,
-                color = (if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface).copy(alpha = 0.8f),
+                color = bubbleInkColor().copy(alpha = 0.8f),
                 fontSize = 12.sp,
             )
         }
@@ -1162,7 +1166,7 @@ private fun MessageBubble(
                 modifier = Modifier
                     .widthIn(max = 300.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant)
+                    .background(if (mine) outgoingBubbleColor() else incomingBubbleColor())
                     // While selecting, a deleted placeholder can still be toggled (e.g. to forward the rest).
                     .combinedClickable(onClick = { if (selectionActive) onToggleSelect() }, onLongClick = { onToggleSelect() })
                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1191,7 +1195,8 @@ private fun MessageBubble(
                     modifier = Modifier
                         .widthIn(max = 300.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        // Web .message-bubble: our own = soft light-blue, the other person's = white; dark ink on both.
+                        .background(if (mine) io.github.bickworld555.hiddenchat.ui.theme.outgoingBubbleColor() else io.github.bickworld555.hiddenchat.ui.theme.incomingBubbleColor())
                         // Tap toggles selection while selecting; otherwise long-press opens the reaction + reply menu (item 4).
                         .combinedClickable(
                             onClick = { if (selectionActive) onToggleSelect() },
@@ -1203,7 +1208,7 @@ private fun MessageBubble(
                     if (message.forwarded) {
                         Text(
                             "↪ Forwarded",
-                            color = (if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface).copy(alpha = 0.6f),
+                            color = bubbleMetaColor(),
                             fontSize = 11.sp,
                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                             modifier = Modifier.padding(bottom = 2.dp),
@@ -1215,12 +1220,12 @@ private fun MessageBubble(
                             modifier = Modifier
                                 .padding(bottom = 4.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                                .background(bubbleInkColor().copy(alpha = 0.08f))
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Text(
                                 message.replyText,
-                                color = (if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface).copy(alpha = 0.75f),
+                                color = bubbleInkColor().copy(alpha = 0.75f),
                                 fontSize = 12.sp,
                                 maxLines = 2,
                             )
@@ -1257,7 +1262,7 @@ private fun MessageBubble(
                     if (showText) {
                         Text(
                             message.text,
-                            color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            color = bubbleInkColor(),
                             fontSize = 15.sp,
                         )
                     }
@@ -1265,7 +1270,7 @@ private fun MessageBubble(
                     if (media != null && message.caption.isNotEmpty()) {
                         Text(
                             message.caption,
-                            color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            color = bubbleInkColor(),
                             fontSize = 14.sp,
                             modifier = Modifier.padding(top = 3.dp).widthIn(max = 280.dp),
                         )
@@ -1279,7 +1284,7 @@ private fun MessageBubble(
                             if (message.expiresAt > 0) {
                                 Text(
                                     "⏱",
-                                    color = (if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.7f),
+                                    color = bubbleMetaColor(),
                                     fontSize = 10.sp,
                                     modifier = Modifier.padding(end = 4.dp),
                                 )
@@ -1288,7 +1293,7 @@ private fun MessageBubble(
                             if (message.edited) {
                                 Text(
                                     "edited",
-                                    color = if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = bubbleMetaColor(),
                                     fontSize = 10.sp,
                                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                                     modifier = Modifier.padding(end = 4.dp),
@@ -1297,7 +1302,7 @@ private fun MessageBubble(
                             if (message.time.isNotEmpty()) {
                                 Text(
                                     message.time,
-                                    color = if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = bubbleMetaColor(),
                                     fontSize = 10.sp,
                                 )
                             }
@@ -1307,7 +1312,7 @@ private fun MessageBubble(
                                 if (ticks.isNotEmpty()) {
                                     Text(
                                         ticks,
-                                        color = if (message.status == "read") ReadTickColor else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
+                                        color = if (message.status == "read") readTickColor() else bubbleMetaColor(),
                                         fontSize = 11.sp,
                                         modifier = Modifier.padding(start = 4.dp),
                                     )
@@ -1365,8 +1370,11 @@ private fun MessageBubble(
     }
 }
 
-// A light blue for the "read" double-tick that reads on the primary-coloured bubble (WhatsApp shows blue read ticks).
-private val ReadTickColor = androidx.compose.ui.graphics.Color(0xFF4FC3F7)
+// The accent-blue "read" double-tick, matching the web's --wa-tick-read token (#1a73e8 light / #7cc4ff dark).
+@androidx.compose.runtime.Composable
+private fun readTickColor(): androidx.compose.ui.graphics.Color =
+    if (androidx.compose.foundation.isSystemInDarkTheme()) androidx.compose.ui.graphics.Color(0xFF7CC4FF)
+    else androidx.compose.ui.graphics.Color(0xFF1A73E8)
 
 /** The tick glyph for a sent message's status: ✓ sent, ✓✓ delivered/read, ⧗ waiting, ✕ failed, none when unknown. */
 private fun statusTicks(status: String): String = when (status) {

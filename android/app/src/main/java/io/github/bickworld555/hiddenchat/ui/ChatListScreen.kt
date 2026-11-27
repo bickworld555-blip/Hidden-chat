@@ -194,14 +194,22 @@ internal fun ContactAvatar(name: String, avatar: String? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val url = remember(avatar) { NativeImage.url(context, avatar) }
     val initials = name.trim().split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase()
-    val palette = listOf(Color(0xFF2674D9), Color(0xFF1B8A6B), Color(0xFFB8641B), Color(0xFF8A1B6B), Color(0xFF1B6B8A))
-    val color = palette[(name.hashCode() and 0x7FFFFFFF) % palette.size]
+    // Soft pastel avatars with dark ink, matching the web (.avatar-blue/green/coral/yellow/violet in src/styles.css)
+    // same-to-same, rather than bold saturated fills.
+    val palette = listOf(
+        Color(0xFFDFE6F3) to Color(0xFF4B5C82), // blue
+        Color(0xFFDEE4EB) to Color(0xFF43546B), // green
+        Color(0xFFF4E3DD) to Color(0xFF995D4C), // coral
+        Color(0xFFF0EAD8) to Color(0xFF7D6938), // yellow
+        Color(0xFFE9E3ED) to Color(0xFF6A587B), // violet
+    )
+    val (bg, ink) = palette[(name.hashCode() and 0x7FFFFFFF) % palette.size]
     Box(
-        modifier = Modifier.clip(CircleShape).background(color).size(48.dp),
+        modifier = Modifier.clip(CircleShape).background(bg).size(48.dp),
         contentAlignment = Alignment.Center,
     ) {
         // Initials show while the photo loads or if there is none; the photo (when it loads) draws over them.
-        Text(initials.ifEmpty { "?" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Text(initials.ifEmpty { "?" }, color = ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         if (url != null) {
             coil.compose.AsyncImage(
                 model = url,

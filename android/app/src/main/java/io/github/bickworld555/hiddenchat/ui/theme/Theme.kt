@@ -9,36 +9,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 /**
- * The app's visual language for the native (Compose) UI — Step 5. A dark-first messenger palette (the brand blue, a
- * near-black chat background) so the native screens read like the existing WebView UI. Kept deliberately small for the
- * foundation; colors and type will be aligned to the web app's tokens (src/styles.css) as screens are built out.
+ * The app's visual language for the native (Compose) UI, aligned 1:1 to the web app's own tokens (src/styles.css):
+ * the brand accent --accent (#1a73e8 light / #3b8cff dark), --wa-bg background, --wa-text ink, and the web's surface
+ * colors, so the native screens read the same as the Hidden Messenger WebView.
  */
-private val Brand = Color(0xFF2674D9)
-private val BrandDark = Color(0xFF1B5CB8)
-
 private val DarkColors = darkColorScheme(
-    primary = Brand,
+    primary = Color(0xFF3B8CFF),           // web --accent (dark)
     onPrimary = Color.White,
-    background = Color(0xFF0B141A),
-    onBackground = Color(0xFFE7EDF2),
-    surface = Color(0xFF111B21),
-    onSurface = Color(0xFFE7EDF2),
-    surfaceVariant = Color(0xFF1E2A32),
-    onSurfaceVariant = Color(0xFF93A3AD),
-    secondary = Color(0xFF53BDEB),
+    background = Color(0xFF0D1626),         // web --wa-bg (dark)
+    onBackground = Color(0xFFE6EDF7),       // web --wa-text (dark)
+    surface = Color(0xFF1D232B),            // web .dark-theme header/sidebar
+    onSurface = Color(0xFFE6EDF7),
+    surfaceVariant = Color(0xFF2D343D),     // web --line (dark) — dividers
+    onSurfaceVariant = Color(0xFF9BA1A9),   // web muted
+    secondary = Color(0xFF3B8CFF),
 )
 
 private val LightColors = lightColorScheme(
-    primary = BrandDark,
+    primary = Color(0xFF1A73E8),            // web --accent (light)
     onPrimary = Color.White,
-    background = Color(0xFFF7F9FA),
-    onBackground = Color(0xFF0B141A),
-    surface = Color.White,
-    onSurface = Color(0xFF0B141A),
-    surfaceVariant = Color(0xFFEAF0F3),
-    onSurfaceVariant = Color(0xFF54656F),
-    secondary = Color(0xFF1B8A6B),
+    background = Color(0xFFFFFFFF),         // web --wa-bg (light)
+    onBackground = Color(0xFF0F1B2D),       // web --wa-text (light)
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF0F1B2D),
+    surfaceVariant = Color(0xFFE8EAED),     // web conversation-header border — dividers
+    onSurfaceVariant = Color(0xFF667481),   // web muted
+    secondary = Color(0xFF1A73E8),
 )
+
+// Web message-bubble colors (src/styles.css .message-bubble): a soft light-blue-grey for our own messages and white for
+// the other person's, with dark ink — not a bold filled bubble. Exposed as helpers so the conversation matches the web.
+@Composable fun outgoingBubbleColor(): Color = if (isSystemInDarkTheme()) Color(0xFF313944) else Color(0xFFDEE6F1)
+@Composable fun incomingBubbleColor(): Color = if (isSystemInDarkTheme()) Color(0xFF262D35) else Color(0xFFFFFFFF)
+@Composable fun bubbleInkColor(): Color = if (isSystemInDarkTheme()) Color(0xFFE3E6EB) else Color(0xFF2B3440)
+@Composable fun bubbleMetaColor(): Color = if (isSystemInDarkTheme()) Color(0xFF9BA1A9) else Color(0xFF7C8690)
 
 @Composable
 fun HiddenTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
