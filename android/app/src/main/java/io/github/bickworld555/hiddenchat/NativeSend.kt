@@ -187,6 +187,24 @@ object NativeSend {
         return "e2e2:text|" + Json.stringify(linkedMapOf<String, Any?>("v" to 2, "sd" to meDeviceId, "d" to d))
     }
 
+    /**
+     * Native scheduled send: seal `text` to `peerId` with the native device-list trust + ratchet and store it on the
+     * server for delivery at `sendAt` (epoch ms). Mirrors the web contract exactly (App.jsx: sealDirect then
+     * POST /api/v1/scheduled {receiverId, content, sendAt}) — the server owns the scheduled queue and the delivery, so
+     * there is no engine-owned local state to keep in sync. Returns true only when the server accepted it; false (core
+     * off, no server, seal failed, or a non-2xx) lets the caller fall back to the audited WebView schedule path.
+     */
+    fun scheduleText(context: Context, peerId: String, text: String, sendAt: Long): Boolean {
+        if (text.isBlank() || sendAt <= 0L) return false
+        val server = NativeServer.from(context) ?: return false
+        val envelope = sealTo(context, peerId, linkedMapOf<String, Any?>("c" to text)) ?: return false
+        val res = server.postJson(
+            "/api/v1/scheduled",
+            linkedMapOf<String, Any?>("receiverId" to peerId, "content" to envelope, "sendAt" to sendAt),
+        )
+        return res != null
+    }
+
     // --- device-list trust (port of client.js devicesOf/trustedDevices + deviceList.js) --------------------------------
     private fun devicesOf(server: NativeServer, store: NativeStore, userId: String): List<Any?> {
         val res = server.getJson("/api/v1/e2e/users/${enc(userId)}/devices") ?: return emptyList()

@@ -420,7 +420,13 @@ class NativeUiActivity : FragmentActivity() {
                                             c.set(y, m, d, h, min, 0); c.set(java.util.Calendar.MILLISECOND, 0)
                                             val sendAt = c.timeInMillis
                                             if (sendAt > System.currentTimeMillis() + 30_000) {
-                                                NativeUiBridge.requestSchedule(chatId, text, sendAt)
+                                                // Native-first: seal + POST /api/v1/scheduled natively (off the main thread
+                                                // for the network); fall back to the audited WebView schedule path only when
+                                                // the native core/server is unavailable or the server rejected it.
+                                                Thread({
+                                                    val ok = try { NativeSend.scheduleText(applicationContext, chatId, text, sendAt) } catch (ignored: Throwable) { false }
+                                                    if (!ok) NativeUiBridge.requestSchedule(chatId, text, sendAt)
+                                                }, "native-schedule").start()
                                                 android.widget.Toast.makeText(applicationContext, "Scheduled", android.widget.Toast.LENGTH_SHORT).show()
                                             } else {
                                                 android.widget.Toast.makeText(applicationContext, "Pick a future time", android.widget.Toast.LENGTH_SHORT).show()
