@@ -30,7 +30,7 @@ object NativeDelivery {
             // `updateChatList` additionally refreshes the chat-list projection (preview/time/unread) — set only by the
             // foreground-socket path (NativeForegroundSocket), where the WebView mirror is suspended and cannot; the
             // background inbox paths leave the list to the WebView mirror to avoid double-counting unread.
-            try { recordForNativeUi(store, event, delivery, updateChatList) } catch (ignored: Throwable) { /* native UI only */ }
+            try { recordForNativeUi(context, store, event, delivery, updateChatList) } catch (ignored: Throwable) { /* native UI only */ }
             true
         } catch (failed: Throwable) {
             android.util.Log.w("NativeDelivery", "persist failed", failed)
@@ -39,7 +39,7 @@ object NativeDelivery {
     }
 
     /** Writes an incoming decrypted message into the native store's chat projection (Step 5 native read). */
-    private fun recordForNativeUi(store: NativeStore, event: Map<String, Any?>, delivery: NativeFetchHandler.Delivery, updateChatList: Boolean) {
+    private fun recordForNativeUi(context: Context, store: NativeStore, event: Map<String, Any?>, delivery: NativeFetchHandler.Delivery, updateChatList: Boolean) {
         val raw = delivery.displayText ?: return
         // A readable label for media/voice/location/… (the same MessagePreview the notifications use), not a raw marker.
         val text = MessagePreview.of(raw)
@@ -81,7 +81,21 @@ object NativeDelivery {
             // `raw` is the attachment content (emedia/media/voice ref) — carried so the native viewer can decrypt full-res.
             store.setMedia(delivery.messageId, kind, preview, duration, raw, caption, albumId, albumIndex, albumCount)
         }
-        if (updateChatList) store.bumpChatForIncoming(chatId, text, time)
+        // Resolve a real display name for the chat-list row so a new/unknown contact or a group never degrades to the
+        // raw id/UUID. Prefer the session's names (what the app already shows for known chats, kept by nativeSetSession),
+        // then the name the server carried on THIS event (always present, so even a brand-new contact resolves), then "".
+        val chatName: String = if (delivery.groupId != null) {
+            RelaySession.groupName(context, delivery.groupId, "").takeIf { it.isNotEmpty() }
+                ?: Json.string(event["groupName"])?.takeIf { it.isNotEmpty() }
+                ?: ""
+        } else {
+            val msg = Json.map(event["message"])
+            RelaySession.userName(context, delivery.senderId, "").takeIf { it.isNotEmpty() }
+                ?: Json.string(msg?.get("senderName"))?.takeIf { it.isNotEmpty() }
+                ?: Json.string(msg?.get("senderUsername"))?.takeIf { it.isNotEmpty() }?.let { "@$it" }
+                ?: ""
+        }
+        if (updateChatList) store.bumpChatForIncoming(chatId, chatName, text, time)
     }
 
     /** Posts the conversation notification with the decrypted text, on the account's chosen alert channel. */

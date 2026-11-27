@@ -138,13 +138,26 @@ class NativeStore private constructor(private val db: SQLiteDatabase, private va
      * changes; a later increment will have the native background inbox keep it up to date directly.
      */
     fun saveChats(rows: List<ChatRecord>) = exclusive {
-        db.execSQL("DELETE FROM chats")
+        // Never let a transient EMPTY mirror wipe the persisted list. At cold start the web app's chat list is briefly
+        // empty before it loads, and on a low-RAM device the engine can be evicted in that window — the old
+        // replace-with-empty then left the native UI stuck on "No chats yet" across the relaunch. A real sign-out clears
+        // the list through clear(), not here, so skipping an empty mirror only preserves rows the user still has.
+        if (rows.isEmpty()) return@exclusive
+        // MERGE, not replace. Upsert each mirrored row (web-authoritative) and mark it web-confirmed (native=0).
         rows.forEachIndexed { index, row ->
             db.execSQL(
-                "INSERT INTO chats(id, name, preview, time, unread, position, avatar) VALUES(?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO chats(id, name, preview, time, unread, position, avatar, native) VALUES(?, ?, ?, ?, ?, ?, ?, 0) " +
+                    "ON CONFLICT(id) DO UPDATE SET name = excluded.name, preview = excluded.preview, time = excluded.time, " +
+                    "unread = excluded.unread, position = excluded.position, avatar = excluded.avatar, native = 0",
                 arrayOf(row.id, row.name, row.preview, row.time, row.unread, index, row.avatar),
             )
         }
+        // Drop web-confirmed rows the web no longer lists (a chat deleted on the web), but KEEP native-originated rows the
+        // web does not know about yet (a group/contact whose messages only arrived over the native socket) — they would
+        // otherwise be wiped on every relaunch on a low-RAM device, where the engine is often evicted before the handover
+        // drain teaches the web app about them. Such a row becomes native=0 (web-confirmed) once the web mirrors it.
+        val placeholders = rows.joinToString(",") { "?" }
+        db.execSQL("DELETE FROM chats WHERE native = 0 AND id NOT IN ($placeholders)", rows.map { it.id }.toTypedArray())
         bump()
     }
 
@@ -202,24 +215,32 @@ class NativeStore private constructor(private val db: SQLiteDatabase, private va
      * normally writes `chats` is suspended then). Only an existing row is updated; a brand-new sender's row still comes
      * from the next WebView mirror. No-op (no bump) when the chat is not in the list, so nothing flickers.
      */
-    fun bumpChatForIncoming(chatId: String, preview: String, time: String) = exclusive {
+    fun bumpChatForIncoming(chatId: String, name: String, preview: String, time: String) = exclusive {
         val top = db.rawQuery("SELECT MIN(position) FROM chats", null).use { if (it.moveToNext()) it.getInt(0) else 0 }
         val exists = db.rawQuery("SELECT 1 FROM chats WHERE id = ? LIMIT 1", arrayOf(chatId)).use { it.moveToNext() }
+        // A real resolved display name (NativeDelivery resolves it from the session names + the event's carried
+        // sender/group name); never the raw chat id, which is the degraded fallback this fixes.
+        val resolved = name.takeIf { it.isNotEmpty() && it != chatId }
         if (exists) {
-            db.execSQL(
-                "UPDATE chats SET preview = ?, time = ?, unread = unread + 1, position = ? WHERE id = ?",
-                arrayOf(preview, time, top - 1, chatId),
-            )
+            // Refresh the name too when we have a resolved one, so a row that was first created with a raw id (a message
+            // that arrived before the name was known, or a group) gets its real name on the next message.
+            if (resolved != null) {
+                db.execSQL("UPDATE chats SET name = ?, preview = ?, time = ?, unread = unread + 1, position = ? WHERE id = ?", arrayOf(resolved, preview, time, top - 1, chatId))
+            } else {
+                db.execSQL("UPDATE chats SET preview = ?, time = ?, unread = unread + 1, position = ? WHERE id = ?", arrayOf(preview, time, top - 1, chatId))
+            }
         } else {
-            // First message from a NEW contact while native owns the socket: the WebView mirror that normally creates
-            // the chat row is not running (it's backgrounded/stopped), so create it here — otherwise the chat is absent
-            // from the native list even though its messages persist and the conversation opens via search. Use the saved
-            // contact's name/avatar if we have one, else the account id; a later WebView catch-up or name mirror refines it.
-            val (name, avatar) = db.rawQuery("SELECT name, avatar FROM contacts WHERE id = ? LIMIT 1", arrayOf(chatId))
-                .use { if (it.moveToNext()) Pair(it.getString(0), it.getString(1)) else Pair(chatId, "") }
+            // First message from a NEW contact/group while native owns the socket: the WebView mirror that normally
+            // creates the chat row is not running (it's backgrounded/stopped), so create it here — otherwise the chat is
+            // absent from the native list even though its messages persist. Prefer the resolved name, then a saved
+            // contact's name/avatar, then the id as a last resort (a later WebView name mirror refines it).
+            val (contactName, avatar) = db.rawQuery("SELECT name, avatar FROM contacts WHERE id = ? LIMIT 1", arrayOf(chatId))
+                .use { if (it.moveToNext()) Pair(it.getString(0), it.getString(1)) else Pair("", "") }
+            val rowName = resolved ?: contactName.takeIf { it.isNotEmpty() } ?: chatId
             db.execSQL(
-                "INSERT INTO chats(id, name, preview, time, unread, position, avatar) VALUES(?, ?, ?, ?, 1, ?, ?)",
-                arrayOf(chatId, name, preview, time, top - 1, avatar),
+                // native=1: the web app does not know about this chat yet, so a later web mirror must not drop it (saveChats).
+                "INSERT INTO chats(id, name, preview, time, unread, position, avatar, native) VALUES(?, ?, ?, ?, 1, ?, ?, 1)",
+                arrayOf(chatId, rowName, preview, time, top - 1, avatar),
             )
         }
         bump()
@@ -618,11 +639,15 @@ class NativeStore private constructor(private val db: SQLiteDatabase, private va
                 db.rawQuery("PRAGMA journal_mode = WAL", null).use { it.moveToFirst() }
                 db.execSQL("CREATE TABLE IF NOT EXISTS records (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
                 // Step 5 data seam: the native UI's chat-list + per-chat message projections, mirrored from the web app.
-                db.execSQL("CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, name TEXT NOT NULL, preview TEXT NOT NULL, time TEXT NOT NULL, unread INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, avatar TEXT NOT NULL DEFAULT '')")
+                db.execSQL("CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, name TEXT NOT NULL, preview TEXT NOT NULL, time TEXT NOT NULL, unread INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, avatar TEXT NOT NULL DEFAULT '', native INTEGER NOT NULL DEFAULT 0)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS contacts (id TEXT PRIMARY KEY, name TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, avatar TEXT NOT NULL DEFAULT '')")
                 // Add the avatar column to databases created before it existed (a no-op once the column is present).
                 try { db.execSQL("ALTER TABLE chats ADD COLUMN avatar TEXT NOT NULL DEFAULT ''") } catch (ignored: Throwable) { /* already present */ }
                 try { db.execSQL("ALTER TABLE contacts ADD COLUMN avatar TEXT NOT NULL DEFAULT ''") } catch (ignored: Throwable) { /* already present */ }
+                // Stage 2 persistence: native=1 marks a chat row the NATIVE delivery created (a group/contact whose
+                // messages only arrived over the native socket) and the web app does not know about yet, so a non-empty
+                // web mirror does not destructively drop it before the web catches up. A no-op once present.
+                try { db.execSQL("ALTER TABLE chats ADD COLUMN native INTEGER NOT NULL DEFAULT 0") } catch (ignored: Throwable) { /* already present */ }
                 // Superseded by chat_messages (id-keyed, ts-ordered, upsert) so the native inbox and the web mirror can
                 // both write; the old position-ordered cache is dropped (it is a cache, rebuilt from the mirror/inbox).
                 db.execSQL("DROP TABLE IF EXISTS messages")
