@@ -1903,6 +1903,19 @@ public class HiddenNativePlugin extends Plugin {
         call.resolve(new JSObject().put("pending", pending));
     }
 
+    /** The web pulls a pending native-UI tab switch (Calls/Updates/Tools) on becoming visible; returns it once. */
+    @PluginMethod
+    public void takePendingUiTab(PluginCall call) {
+        String tab = NativeUiBridge.INSTANCE.takePendingTab();
+        call.resolve(new JSObject().put("tab", tab == null ? "" : tab));
+    }
+
+    /** Whether the user is in a web tab handed off from the native home — the web app then does NOT cover with native. */
+    @PluginMethod
+    public void nativeWebTabMode(PluginCall call) {
+        call.resolve(new JSObject().put("active", NativeUiBridge.INSTANCE.getWebTabMode()));
+    }
+
     @PluginMethod
     public void nativeUiAllowed(PluginCall call) {
         // Native-first build: the Compose UI is ON by default. The send/receive path still bridges through the WebView's

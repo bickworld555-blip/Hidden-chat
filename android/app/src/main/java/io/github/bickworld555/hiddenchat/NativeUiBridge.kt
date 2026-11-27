@@ -100,6 +100,42 @@ object NativeUiBridge {
         return raw
     }
 
+    /** A tab the native UI asked the WebView to show (Calls/Updates/Tools), durable across a frozen WebView. */
+    @Volatile
+    var pendingTab: String? = null
+
+    /**
+     * Whether the user is viewing a web tab (Calls/Updates/Tools) handed off from the native home. In-memory (cleared on
+     * process death, so a fresh launch always starts on native Chats), set BEFORE the WebView is brought forward so the
+     * web app's auto-"cover with the native UI" effects see it with no race and leave the WebView showing — exactly how
+     * callBusy() keeps the native UI off the call screen. Stays set for the session (the WebView is the full app once a
+     * tab is opened); the user returns to native Chats by relaunching.
+     */
+    @Volatile
+    var webTabMode: Boolean = false
+
+    /**
+     * Mirror the web app's own navigation (src/components/MobileBottomNav.jsx): the native home has the SAME bottom
+     * tabs, but Calls / Updates / Tools are rich web views (CallsView / UpdatesView / ToolsView — call history, status,
+     * the business hub). Rather than re-invent them natively, selecting one asks the WebView to switch to that tab
+     * (`mobileActiveTab`) and the native side brings the WebView to the front right after. Stored durably + emitted,
+     * like the call handoff, so a frozen WebView never loses it; the web consumes it on becoming visible
+     * (`takePendingTab`) and does NOT re-cover with the native UI while a tab is pending.
+     */
+    fun requestShowTab(tab: String) {
+        if (tab.isEmpty()) return
+        pendingTab = tab
+        webTabMode = true
+        emitter?.emit("nativeUiTab", mapOf("tab" to tab))
+    }
+
+    /** The web consumes a pending native-UI tab (on becoming visible); returns it once, then clears it. */
+    fun takePendingTab(): String? {
+        val tab = pendingTab
+        pendingTab = null
+        return tab
+    }
+
     /** A call the native UI asked to start but the (possibly frozen) WebView has not consumed yet: {peerId, mode}. */
     @Volatile
     var pendingCall: Map<String, Any?>? = null

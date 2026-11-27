@@ -115,6 +115,12 @@ export async function nativeTakePendingUiCall() { const result = await invoke('t
 // Phase 1 native self sign-out: pull a sign-out the native Settings asked for (durable across a frozen WebView).
 // Returns true once when one is pending; the web then runs its audited logout for the current account.
 export async function nativeTakePendingSignOut() { const result = await invoke('takePendingSignOut'); return Boolean(result && result.pending); }
+// Native home nav: the native UI mirrors the web bottom tabs, but Calls/Updates/Tools are the rich web views — tapping
+// one asks the WebView to switch to that tab and come forward. Returns the pending tab id once (durable), or ''.
+export async function nativeTakePendingUiTab() { const result = await invoke('takePendingUiTab'); return (result && typeof result.tab === 'string') ? result.tab : ''; }
+// Whether the user is viewing a web tab (Calls/Updates/Tools) handed off from the native home — while true the web app
+// must NOT cover itself with the native UI (the WebView is showing the real view), the same guard callBusy() provides.
+export async function nativeWebTabMode() { const result = await invoke('nativeWebTabMode'); return Boolean(result && result.active); }
 // Checklist item 1: whether native owns the single foreground relay socket for this install (socket_owner sub-flag AND
 // a native E2E core); a setter; the handover callback the WebView calls once it has suspended its own socket (so native
 // opens the one online connection); and the route for a frame the suspended WebView sends. Default off — a crypto path

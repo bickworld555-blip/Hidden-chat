@@ -334,15 +334,14 @@ class NativeUiActivity : FragmentActivity() {
                     )
                     current == null -> ChatListScreen(
                         chats = chats,
-                        contacts = contacts,
                         onOpenChat = { openChat = it },
                         onNewChat = { showNewChat = true },
                         onNewGroup = { showNewGroup = true },
                         onOpenSettings = { screen = "settings" },
-                        onOpenProfile = { screen = "profile" },
-                        onOpenDevices = { screen = "devices" },
-                        onStartCall = { id, video ->
-                            NativeUiBridge.requestCall(id, video)
+                        // Calls/Updates/Tools are the web app's own views — ask the WebView to show that tab and bring it
+                        // forward (mirrors the web bottom nav without re-inventing those screens natively).
+                        onShowWebTab = { tab ->
+                            NativeUiBridge.requestShowTab(tab)
                             io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
                         },
                     )

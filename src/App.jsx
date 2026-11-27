@@ -24,7 +24,7 @@ import { applyGroupChange, GROUP_CHANGE_EVENTS } from './groupChanges.js';
 import { cachedGroupDetails } from './groupCache.js';
 import { applyGroupCall, withRunningCall } from './groupCalls.js';
 import { notificationNames } from './notificationNames.js';
-import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakePendingUiCall, nativeTakePendingSignOut, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
+import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakePendingUiCall, nativeTakePendingSignOut, nativeTakePendingUiTab, nativeWebTabMode, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
 import { setNativeCallsEnabled } from './nativeRtc.js';
 import { nativeMediaKind } from './nativeMediaKind.js';
 
@@ -500,7 +500,11 @@ export default function App() {
   useEffect(() => {
     if (!nativeShell() || !sessionToken) return;
     if (callBusy()) return; // a call (placed from the native UI) owns the WebView screen — don't cover it with the native UI
-    nativeUiAllowed().then((allowed) => { if (allowed) nativeOpenUi().catch(() => {}); }).catch(() => {});
+    (async () => {
+      // A web tab (Calls/Updates/Tools) handed off from the native home owns the WebView screen too — don't cover it.
+      if (await nativeWebTabMode().catch(() => false)) return;
+      if (await nativeUiAllowed().catch(() => false)) nativeOpenUi().catch(() => {});
+    })();
   }, [sessionToken]);
   // A message request accepted (here or on another device): the XMPP receipts held for that person go out.
   useEffect(() => onContactAccepted((peerId) => xmppRef.current?.releaseReceipts?.(peerId)), []);
@@ -547,9 +551,18 @@ export default function App() {
       try {
         if (await nativeTakePendingSignOut()) { logoutRef.current?.(); return; }
       } catch { /* fall through */ }
+      // Native home nav: the native UI mirrors the web bottom tabs, but Calls/Updates/Tools are the rich web views.
+      // Selecting one asks the WebView to show that tab — switch to it here and STAY in the WebView (do not bring the
+      // native UI back over it), the same durable backstop the call/sign-out handoffs use against a frozen WebView.
+      try {
+        const tab = await nativeTakePendingUiTab();
+        if (tab) { setMobileActiveTab(tab); return; }
+      } catch { /* fall through */ }
       // Don't cover the WebView while a call is live or being placed — the call screen is the WebView's; bringing the
       // native UI forward would hide it (and backgrounding the WebView stalls the call). Native returns once it ends.
       if (callBusy()) return;
+      // A web tab opened from the native home keeps the WebView on screen for the session; don't re-cover with native.
+      try { if (await nativeWebTabMode()) return; } catch { /* fall through */ }
       if (!authReady) return;
       try { if (await nativeUiAllowed()) await nativeOpenUi(); } catch { /* native UI off or unavailable */ }
     };
