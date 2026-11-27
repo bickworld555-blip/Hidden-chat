@@ -29,8 +29,11 @@ object NativeSend {
     private const val MAX_LISTED = 64
 
     /** Seal `text` to `peerId` (native trust + encryption) and send it over the relay; true only when it went out.
-     *  [replyToId] (item 4 replies) is the id of the message being replied to, carried in the inner `r` field. */
-    fun sendText(context: Context, peerId: String, text: String, replyToId: String? = null, forwarded: Boolean = false): Boolean {
+     *  [replyToId] (item 4 replies) is the id of the message being replied to, carried in the inner `r` field.
+     *  [displayAs] overrides the optimistic local echo's label (Stage 3: a structured send — a location/contact — seals
+     *  the raw `location:`/`contact:` string as `c` but shows "📍 Location"/"👤 Contact", exactly as the recipient does
+     *  via MessagePreview; null keeps the text itself, as a normal message does. */
+    fun sendText(context: Context, peerId: String, text: String, replyToId: String? = null, forwarded: Boolean = false, displayAs: String? = null): Boolean {
         // A native socket must be open: the native-owned online socket (socket_owner), the foreground send socket, or
         // the background relay.
         if (!NativeForegroundSocket.isOnline() && !NativeSendSocket.canSend() && !NativeRelay.canSend()) return false
@@ -58,7 +61,7 @@ object NativeSend {
         val ts = System.currentTimeMillis()
         val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(ts)).lowercase(java.util.Locale.US)
         try {
-            store?.addMessage(peerId, messageId, true, text, time, ts)
+            store?.addMessage(peerId, messageId, true, displayAs ?: text, time, ts)
             store?.raiseStatusById(messageId, "sent")
             if (!replyToId.isNullOrEmpty()) store?.setReplyTo(peerId, messageId, replyToId)
             if (forwarded) store?.setForwarded(messageId)
@@ -95,6 +98,15 @@ object NativeSend {
         } catch (ignored: Throwable) { /* echo only */ }
         return true
     }
+
+    /**
+     * Stage 3 structured attachment (SEND): a `location:`/`contact:` content string is sealed as the inner `c` exactly
+     * like a text message (same trust + ratchet), but the sender's optimistic echo shows the MessagePreview label
+     * ("📍 Location"/"👤 Contact") instead of the raw JSON — matching what the recipient renders (NativeDelivery uses the
+     * same MessagePreview.of). Direct chats only. Returns false (WebView fallback) when no native socket is open.
+     */
+    fun sendStructured(context: Context, peerId: String, content: String, replyToId: String? = null): Boolean =
+        sendText(context, peerId, content, replyToId, false, MessagePreview.of(content))
 
     /**
      * Item 4 reactions (SEND): seals "reaction:<emoji>" to [peerId] with the SAME trusted device list + ratchet as a

@@ -127,9 +127,9 @@ fun ConversationScreen(
     onBack: () -> Unit,
     // Item 4 replies: the second argument is the id of the message being replied to, or null for a normal send.
     onSend: (String, String?) -> Unit = { _, _ -> },
-    // Phase 5 media: tap the attach button to pick + send a photo; long-press to send it as a view-once photo. The
-    // boolean is viewOnce. No-op default.
-    onAttach: (Boolean) -> Unit = {},
+    // Stage 3 attachments: the 📎 opens a menu; the chosen kind is one of "camera", "photo", "viewonce", "gif",
+    // "audio", "location", "contact" (direct chats only — the host gates group chats). No-op default.
+    onAttachment: (String) -> Unit = {},
     // Phase 5 scheduled messages: long-pressing Send asks the host to pick a time and schedule the drafted text. No-op default.
     onSchedule: (String) -> Unit = {},
     // Phase 5 view-once: tapping a received view-once bubble asks the host to consume it (POST /messages/:id/view-once)
@@ -185,6 +185,8 @@ fun ConversationScreen(
     var editingMessage by remember { mutableStateOf<MessageRowData?>(null) }
     // Phase 5 stickers: the sticker picker panel's open state.
     var stickersOpen by remember { mutableStateOf(false) }
+    // Stage 3: the attachment menu anchored on the 📎 button.
+    var attachMenuOpen by remember { mutableStateOf(false) }
     // Phase 5 view-once: the decrypted bytes of a just-opened view-once photo, shown full-screen until dismissed.
     var viewOnceImage by remember { mutableStateOf<ByteArray?>(null) }
     Scaffold(
@@ -356,15 +358,23 @@ fun ConversationScreen(
                     modifier = Modifier.fillMaxWidth().padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Phase 5: attach + send a photo (native encrypt + upload), and the sticker picker. Hidden while editing.
+                    // Stage 3: the attach menu (camera/photo/gif/audio/location/contact) + the sticker picker. Hidden while editing.
                     if (editingMessage == null) {
-                        // Tap = photo; long-press = view-once photo.
-                        Box(
-                            modifier = Modifier
-                                .combinedClickable(onClick = { onAttach(false) }, onLongClick = { onAttach(true) })
-                                .padding(12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text("📎", fontSize = 20.sp) }
+                        Box {
+                            Box(
+                                modifier = Modifier.clickable { attachMenuOpen = true }.padding(12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("📎", fontSize = 20.sp) }
+                            DropdownMenu(expanded = attachMenuOpen, onDismissRequest = { attachMenuOpen = false }) {
+                                DropdownMenuItem(text = { Text("📷  Camera") }, onClick = { attachMenuOpen = false; onAttachment("camera") })
+                                DropdownMenuItem(text = { Text("🖼️  Photo") }, onClick = { attachMenuOpen = false; onAttachment("photo") })
+                                DropdownMenuItem(text = { Text("👁️  Photo · view once") }, onClick = { attachMenuOpen = false; onAttachment("viewonce") })
+                                DropdownMenuItem(text = { Text("🎞️  GIF") }, onClick = { attachMenuOpen = false; onAttachment("gif") })
+                                DropdownMenuItem(text = { Text("🎵  Audio") }, onClick = { attachMenuOpen = false; onAttachment("audio") })
+                                DropdownMenuItem(text = { Text("📍  Location") }, onClick = { attachMenuOpen = false; onAttachment("location") })
+                                DropdownMenuItem(text = { Text("👤  Contact") }, onClick = { attachMenuOpen = false; onAttachment("contact") })
+                            }
+                        }
                         IconButton(onClick = { stickersOpen = !stickersOpen }) {
                             Text("😀", fontSize = 20.sp)
                         }

@@ -136,6 +136,45 @@ class NativeUiActivity : FragmentActivity() {
                         mainHandler.post { if (saved) profileReload++ else toast("Couldn't update your photo.") }
                     }, "native-avatar").start()
                 }
+                // Stage 3 attachments. All reuse the proven native media send (NativeMediaSend.sendPhoto handles any file
+                // — its thumbnail is simply null for non-images) or a structured send; direct chats only (the menu is
+                // gated there). The chat id is read from openChat when the result returns, the same pattern as photoPicker.
+                var showContactShare by remember { mutableStateOf(false) }
+                var cameraUri by remember { mutableStateOf<android.net.Uri?>(null) }
+                val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+                    val uri = cameraUri; val chatId = openChat?.id
+                    if (ok && uri != null && chatId != null) Thread({ NativeMediaSend.sendPhoto(applicationContext, chatId, uri) }, "native-camera").start()
+                }
+                val launchCamera = {
+                    try {
+                        val file = java.io.File(applicationContext.cacheDir, "cam_${System.currentTimeMillis()}.jpg")
+                        val uri = androidx.core.content.FileProvider.getUriForFile(applicationContext, applicationContext.packageName + ".fileprovider", file)
+                        cameraUri = uri
+                        cameraLauncher.launch(uri)
+                    } catch (failed: Throwable) { toast("Camera unavailable.") }
+                }
+                val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                    if (granted) launchCamera() else toast("Camera permission is needed.")
+                }
+                val gifPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
+                    val chatId = openChat?.id
+                    if (picked != null && chatId != null) Thread({ NativeMediaSend.sendPhoto(applicationContext, chatId, picked) }, "native-gif").start()
+                }
+                val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
+                    val chatId = openChat?.id
+                    if (picked != null && chatId != null) Thread({ NativeMediaSend.sendPhoto(applicationContext, chatId, picked) }, "native-audio").start()
+                }
+                val sendLocation = {
+                    val chatId = openChat?.id
+                    if (chatId != null) Thread({
+                        val content = io.github.bickworld555.hiddenchat.NativeLocation.current(applicationContext)
+                        if (content == null) mainHandler.post { toast("Couldn't get your location — try again outdoors.") }
+                        else if (!NativeSend.sendStructured(applicationContext, chatId, content)) NativeUiBridge.requestSend(chatId, content, null)
+                    }, "native-location").start() else Unit
+                }
+                val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+                    if (grants.values.any { it }) sendLocation() else toast("Location permission is needed.")
+                }
 
                 LaunchedEffect(Unit) {
                     accountId = withContext(Dispatchers.IO) { runCatching { store?.owner() }.getOrNull() ?: "" }
@@ -190,6 +229,7 @@ class NativeUiActivity : FragmentActivity() {
                 BackHandler(enabled = openChat != null) { openChat = null }
                 BackHandler(enabled = showNewChat) { showNewChat = false }
                 BackHandler(enabled = showNewGroup) { showNewGroup = false }
+                BackHandler(enabled = showContactShare) { showContactShare = false }
                 BackHandler(enabled = forwardingMessages.isNotEmpty()) { forwardingMessages = emptyList() }
                 // Native shell: a sub-screen returns to Settings; Settings returns to the chat list.
                 BackHandler(enabled = !locked && (screen == "profile" || screen == "contacts" || screen == "devices")) { screen = "settings" }
@@ -255,6 +295,20 @@ class NativeUiActivity : FragmentActivity() {
                             }, "native-forward").start()
                         },
                         onBack = { forwardingMessages = emptyList() },
+                    )
+                    // Stage 3 contact share: pick a Hidden Messenger contact to send as a card to the open chat (reuses
+                    // the contacts picker). openChat stays set underneath, so the card goes to the conversation we came from.
+                    showContactShare -> NewChatScreen(
+                        contacts,
+                        onPick = { contact ->
+                            val chatId = openChat?.id
+                            showContactShare = false
+                            if (chatId != null) Thread({
+                                val card = io.github.bickworld555.hiddenchat.NativeContactCard.contentFor(contact.id, contact.name, contact.avatar)
+                                if (!NativeSend.sendStructured(applicationContext, chatId, card)) NativeUiBridge.requestSend(chatId, card, null)
+                            }, "native-contact-share").start()
+                        },
+                        onBack = { showContactShare = false },
                     )
                     showNewGroup -> NewGroupScreen(
                         contacts,
@@ -322,11 +376,21 @@ class NativeUiActivity : FragmentActivity() {
                                     if (!sent) NativeUiBridge.requestSend(chatId, text, replyToId) // WebView fallback now carries the reply target
                                 }, "native-send").start()
                             },
-                            // Phase 5: pick + send a photo (tap) or a view-once photo (long-press). Direct chats only.
-                            onAttach = { viewOnce ->
-                                if (!isGroup) {
-                                    pendingViewOnce = viewOnce
-                                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            // Stage 3: the 📎 attachment menu. Direct chats only (the photo/structured send paths are 1:1).
+                            onAttachment = { type ->
+                                if (!isGroup) when (type) {
+                                    "camera" ->
+                                        if (androidx.core.content.ContextCompat.checkSelfPermission(this@NativeUiActivity, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) launchCamera()
+                                        else cameraPermission.launch(android.Manifest.permission.CAMERA)
+                                    "photo" -> { pendingViewOnce = false; photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                                    "viewonce" -> { pendingViewOnce = true; photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                                    "gif" -> gifPicker.launch("image/gif")
+                                    "audio" -> audioPicker.launch("audio/*")
+                                    "location" ->
+                                        if (androidx.core.content.ContextCompat.checkSelfPermission(this@NativeUiActivity, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) sendLocation()
+                                        else locationPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    "contact" -> showContactShare = true
+                                    else -> {}
                                 }
                             },
                             // Phase 5 view-once: consume a received view-once on the server + decrypt it off the main thread,
