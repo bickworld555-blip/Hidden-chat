@@ -333,10 +333,18 @@ class NativeUiActivity : FragmentActivity() {
                         onNewGroup = { showNewChat = false; showNewGroup = true },
                     )
                     current == null -> ChatListScreen(
-                        chats,
+                        chats = chats,
+                        contacts = contacts,
                         onOpenChat = { openChat = it },
                         onNewChat = { showNewChat = true },
+                        onNewGroup = { showNewGroup = true },
                         onOpenSettings = { screen = "settings" },
+                        onOpenProfile = { screen = "profile" },
+                        onOpenDevices = { screen = "devices" },
+                        onStartCall = { id, video ->
+                            NativeUiBridge.requestCall(id, video)
+                            io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                        },
                     )
                     else -> {
                         // Checklist item 4 typing indicators: the peer's live "typing…" (receive) and announcing our own
