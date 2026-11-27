@@ -309,10 +309,30 @@ class NativeRtcPeerConnection {
  * returns placeholder tracks that only carry the enabled flag (mapped to the native mic/camera) — plus, when the
  * camera is being switched (flipCamera asks getUserMedia again with `switchCamera`), it flips the native camera.
  */
+// The native engine opens the real microphone/camera itself (bypassing the WebView's getUserMedia), so the Android
+// RECORD_AUDIO/CAMERA runtime permission is otherwise never requested and the native AudioRecord fails ("Cannot create
+// AudioRecord"). Request it through the WebView's existing Capacitor permission flow by briefly opening the real
+// devices, then release them immediately so the native engine can capture. Skip when already granted so we never hold
+// the mic while the native side opens it. Best-effort: a denial just means no audio, exactly like the WebView path.
+async function ensureCallPermission(wantVideo) {
+  try {
+    const query = navigator.permissions?.query?.bind(navigator.permissions);
+    if (query) {
+      const mic = await query({ name: 'microphone' }).catch(() => null);
+      const cam = wantVideo ? await query({ name: 'camera' }).catch(() => null) : { state: 'granted' };
+      if (mic?.state === 'granted' && (cam?.state === 'granted')) return;
+    }
+    const real = await navigator.mediaDevices.getUserMedia({ audio: true, video: Boolean(wantVideo) });
+    real.getTracks().forEach((track) => { try { track.stop(); } catch { /* already released */ } });
+  } catch { /* denied / unsupported — the native capture is simply silent, handled upstream */ }
+}
+
 function makeNativeGetUserMedia(callId) {
   const audioTrack = () => fakeMediaTrack('audio', 'hm-local-audio', { onEnabled: (enabled) => { nativeCallMic(callId, enabled).catch(() => {}); } });
-  return (constraints = {}) => {
+  return async (constraints = {}) => {
     if (constraints.switchCamera) nativeCallSwitchCamera(callId).catch(() => { /* best-effort */ });
+    // Ensure the mic/camera permission before the native engine captures (not on a camera flip — already granted).
+    if (!constraints.switchCamera) await ensureCallPermission(Boolean(constraints.video));
     const tracks = [];
     if (constraints.audio) tracks.push(audioTrack());
     if (constraints.video) {

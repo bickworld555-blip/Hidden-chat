@@ -95,6 +95,10 @@ class NativeCall(
     )
 
     private var localAudio: AudioTrack? = null
+    // Kept so close() can dispose it: the audio source drives the process-wide ADM's recording. Not disposing it leaves
+    // the ADM recording after the call ends, so the NEXT call's createAudioSource hits "InitRecording called twice
+    // without StopRecording" and that call never carries audio.
+    private var audioSource: org.webrtc.AudioSource? = null
 
     // libwebrtc drops addIceCandidate calls made before setRemoteDescription. The JS side can flush remote candidates
     // before the native (async) setRemoteDescription completes, so buffer them here until the remote description lands.
@@ -111,6 +115,7 @@ class NativeCall(
 
     init {
         val source = factory.createAudioSource(MediaConstraints())
+        audioSource = source
         val track = factory.createAudioTrack("hm-audio", source)
         localAudio = track
         connection?.addTrack(track, listOf("hm-stream"))
@@ -245,7 +250,11 @@ class NativeCall(
         if (holdsVideo) { try { SharedCapture.release() } catch (ignored: Throwable) { /* already gone */ }; holdsVideo = false }
         try { connection?.close() } catch (ignored: Throwable) { /* already gone */ }
         try { connection?.dispose() } catch (ignored: Throwable) { /* already gone */ }
+        // Dispose the mic track + its source so the shared ADM stops recording; otherwise the next call double-inits it.
+        try { localAudio?.dispose() } catch (ignored: Throwable) { /* already gone */ }
+        try { audioSource?.dispose() } catch (ignored: Throwable) { /* already gone */ }
         localAudio = null
+        audioSource = null
     }
 
     /** No-op SDP observer; only the hooks a given step needs are overridden above. */
