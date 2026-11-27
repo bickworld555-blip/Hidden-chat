@@ -48,7 +48,7 @@ data class ContactRowData(val id: String, val name: String, val avatar: String =
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NewChatScreen(contacts: List<ContactRowData>, onPick: (ContactRowData) -> Unit, onBack: () -> Unit) {
+fun NewChatScreen(contacts: List<ContactRowData>, onPick: (ContactRowData) -> Unit, onBack: () -> Unit, onNewGroup: (() -> Unit)? = null) {
     var query by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<ContactRowData?>(null) }
     var searching by remember { mutableStateOf(false) }
@@ -99,6 +99,21 @@ fun NewChatScreen(contacts: List<ContactRowData>, onPick: (ContactRowData) -> Un
                 placeholder = { Text("Search name, @username or 10-digit ID") },
             )
             LazyColumn(modifier = Modifier.fillMaxSize()) {
+                // Start a native group (Stage 1): shown at the top of the picker when the caller allows it and the user
+                // is not mid-lookup for a specific person.
+                if (onNewGroup != null && query.isBlank()) {
+                    item {
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = onNewGroup).padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("👥", fontSize = 22.sp)
+                            Spacer(Modifier.width(14.dp))
+                            Text("New group", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 0.5.dp)
+                    }
+                }
                 found?.let { person ->
                     item {
                         ContactRow(person, onClick = { onPick(person) })

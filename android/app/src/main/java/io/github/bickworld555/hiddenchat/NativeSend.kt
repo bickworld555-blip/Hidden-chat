@@ -183,7 +183,8 @@ object NativeSend {
         return trustedDevices(store, userId, devices, signedList)
     }
 
-    private fun trustedDevices(store: NativeStore, userId: String, devices: List<Any?>, signedList: Map<String, Any?>?): List<Any?> {
+    /** Verify + trust one member's device list — shared with [NativeGroupSend] (the group's per-member lists). */
+    internal fun trustedDevices(store: NativeStore, userId: String, devices: List<Any?>, signedList: Map<String, Any?>?): List<Any?> {
         val pin = store.get(pinKey(userId))?.let { runCatching { Json.map(Json.parse(it)) }.getOrNull() }
         if (signedList == null) return if (pin != null) emptyList() else devices   // a list was seen before, now gone -> none
         val verified = verifyDeviceList(signedList, userId) ?: return emptyList()

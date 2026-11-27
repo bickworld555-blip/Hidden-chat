@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.bickworld555.hiddenchat.NativeForegroundSocket
+import io.github.bickworld555.hiddenchat.NativeGroupSend
 import io.github.bickworld555.hiddenchat.NativeMediaSend
 import io.github.bickworld555.hiddenchat.NativeSecurity
 import io.github.bickworld555.hiddenchat.NativeSend
@@ -85,6 +86,8 @@ class NativeUiActivity : FragmentActivity() {
                 var contacts by remember { mutableStateOf(emptyList<ContactRowData>()) }
                 var openChat by remember { mutableStateOf<ChatRowData?>(null) }
                 var showNewChat by remember { mutableStateOf(false) }
+                // Stage 1 native groups: the group-creation picker (reached from the new-chat picker's "New group").
+                var showNewGroup by remember { mutableStateOf(false) }
                 var messages by remember { mutableStateOf(emptyList<MessageRowData>()) }
                 var loadingMessages by remember { mutableStateOf(false) }
                 // Item 4 forwarding + multi-select: the message(s) being forwarded; while non-empty, the chat picker
@@ -186,6 +189,7 @@ class NativeUiActivity : FragmentActivity() {
                 // Android back from a sub-screen returns to the list rather than leaving the app.
                 BackHandler(enabled = openChat != null) { openChat = null }
                 BackHandler(enabled = showNewChat) { showNewChat = false }
+                BackHandler(enabled = showNewGroup) { showNewGroup = false }
                 BackHandler(enabled = forwardingMessages.isNotEmpty()) { forwardingMessages = emptyList() }
                 // Native shell: a sub-screen returns to Settings; Settings returns to the chat list.
                 BackHandler(enabled = !locked && (screen == "profile" || screen == "contacts" || screen == "devices")) { screen = "settings" }
@@ -252,6 +256,19 @@ class NativeUiActivity : FragmentActivity() {
                         },
                         onBack = { forwardingMessages = emptyList() },
                     )
+                    showNewGroup -> NewGroupScreen(
+                        contacts,
+                        onCreate = { groupName, memberIds ->
+                            Thread({
+                                val id = try { io.github.bickworld555.hiddenchat.NativeGroupCreate.create(applicationContext, groupName, memberIds) } catch (ignored: Throwable) { null }
+                                mainHandler.post {
+                                    if (id != null) { showNewGroup = false; openChat = ChatRowData("group:$id", groupName, "", "", 0, "") }
+                                    else toast("Couldn't create the group.")
+                                }
+                            }, "native-group-create").start()
+                        },
+                        onBack = { showNewGroup = false },
+                    )
                     showNewChat -> NewChatScreen(
                         contacts,
                         onPick = { contact ->
@@ -259,6 +276,7 @@ class NativeUiActivity : FragmentActivity() {
                             openChat = ChatRowData(contact.id, contact.name, "", "", 0, contact.avatar)
                         },
                         onBack = { showNewChat = false },
+                        onNewGroup = { showNewChat = false; showNewGroup = true },
                     )
                     current == null -> ChatListScreen(
                         chats,
@@ -295,8 +313,12 @@ class NativeUiActivity : FragmentActivity() {
                             onSend = { text, replyToId ->
                                 val chatId = current.id
                                 Thread({
-                                    // Item 4 replies: replyToId (or null) rides in the inner `r` field via NativeSend.
-                                    val sent = try { NativeSend.sendText(applicationContext, chatId, text, replyToId) } catch (ignored: Throwable) { false }
+                                    // Item 4 replies: replyToId (or null) rides in the inner `r` field. Groups seal with the
+                                    // native Sender Keys core (NativeGroupSend); direct chats with the 1:1 ratchet (NativeSend).
+                                    val sent = try {
+                                        if (isGroup) NativeGroupSend.sendGroupText(applicationContext, chatId, text, replyToId)
+                                        else NativeSend.sendText(applicationContext, chatId, text, replyToId)
+                                    } catch (ignored: Throwable) { false }
                                     if (!sent) NativeUiBridge.requestSend(chatId, text, replyToId) // WebView fallback now carries the reply target
                                 }, "native-send").start()
                             },

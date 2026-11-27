@@ -43,7 +43,10 @@ object NativeDelivery {
         val raw = delivery.displayText ?: return
         // A readable label for media/voice/location/… (the same MessagePreview the notifications use), not a raw marker.
         val text = MessagePreview.of(raw)
-        val chatId = delivery.groupId ?: delivery.senderId
+        // Group messages are keyed by the "group:<id>" chat id — the SAME scheme the web app mirrors (nativeSaveChats)
+        // and the native UI uses (ChatRowData.id, isGroup), so a native-received group message lands in the same chat
+        // row + conversation as the mirrored list and the native group send echo (NativeGroupSend), not a bare-id row.
+        val chatId = delivery.groupId?.let { "group:$it" } ?: delivery.senderId
         val message = Json.map(event["message"])
         val ts = Json.safeInteger(message?.get("createdAt")) ?: Json.safeInteger(message?.get("timestamp")) ?: System.currentTimeMillis()
         val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(ts)).lowercase(java.util.Locale.US)
