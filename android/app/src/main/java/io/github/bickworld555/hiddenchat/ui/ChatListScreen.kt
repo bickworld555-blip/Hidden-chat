@@ -2,43 +2,52 @@ package io.github.bickworld555.hiddenchat.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.bickworld555.hiddenchat.NativeImage
+import io.github.bickworld555.hiddenchat.ui.theme.waBadgeBg
+import io.github.bickworld555.hiddenchat.ui.theme.waBadgeInk
+import io.github.bickworld555.hiddenchat.ui.theme.waBg
+import io.github.bickworld555.hiddenchat.ui.theme.waGreen
+import io.github.bickworld555.hiddenchat.ui.theme.waLine
+import io.github.bickworld555.hiddenchat.ui.theme.waNavActive
+import io.github.bickworld555.hiddenchat.ui.theme.waNavBg
+import io.github.bickworld555.hiddenchat.ui.theme.waNavInactive
+import io.github.bickworld555.hiddenchat.ui.theme.waPanel
+import io.github.bickworld555.hiddenchat.ui.theme.waSub
+import io.github.bickworld555.hiddenchat.ui.theme.waText
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,7 +63,6 @@ data class ChatRowData(val id: String, val name: String, val lastMessage: String
  * (CallsView / UpdatesView / ToolsView — call history, status, the business hub); rather than re-invent them, selecting
  * one hands off to the real WebView on that tab ([onShowWebTab]), so nothing the WebView has is changed or dropped.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatListScreen(
     chats: List<ChatRowData> = emptyList(),
@@ -72,62 +80,148 @@ fun ChatListScreen(
         if (q.isEmpty()) chats else chats.filter { it.name.contains(q, ignoreCase = true) || it.lastMessage.contains(q, ignoreCase = true) }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text("Hidden Messenger", fontWeight = FontWeight.SemiBold) },
-                actions = {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Text("⋮", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp)
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("New group") }, onClick = { menuOpen = false; onNewGroup() })
-                        DropdownMenuItem(text = { Text("Settings") }, onClick = { menuOpen = false; onOpenSettings() })
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
+    Column(modifier = Modifier.fillMaxSize().background(waBg())) {
+        // Header (.wa-list-header): the brand mark + the accent-coloured title (22px/700, --wa-green), then the ⋮ menu.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, end = 8.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BrandMark()
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "Hidden Messenger",
+                color = waGreen(), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                // Chats is the native tab (always selected here); the others open the real WebView view on that tab,
-                // matching src/components/MobileBottomNav.jsx (ids chats / calls / updates / business[=Tools]).
-                HomeTab(selected = true, icon = "💬", label = "Chats", onClick = {})
-                HomeTab(selected = false, icon = "📞", label = "Calls", onClick = onOpenCalls)
-                HomeTab(selected = false, icon = "◌", label = "Updates", onClick = { onShowWebTab("updates") })
-                HomeTab(selected = false, icon = "🏪", label = "Tools", onClick = { onShowWebTab("business") })
+            Box {
+                Box(modifier = Modifier.size(40.dp).clip(CircleShape).clickable { menuOpen = true }, contentAlignment = Alignment.Center) {
+                    Text("⋮", color = waSub(), fontSize = 22.sp)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("New group") }, onClick = { menuOpen = false; onNewGroup() })
+                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menuOpen = false; onOpenSettings() })
+                }
             }
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onNewChat,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) { Text("+", fontSize = 26.sp) }
-        },
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                placeholder = { Text("Search") },
-            )
+        }
+        // Search pill (.wa-search): rounded 22, --wa-panel background, 44 high, 15px text.
+        SearchPill(query, onChange = { query = it })
+        // The list (.wa-rows) — no dividers between rows, just the row content; with the FAB overlaid bottom-right.
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (filtered.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (query.isBlank()) "No chats yet" else "No chats found", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                    Text(if (query.isBlank()) "No chats yet" else "No chats found", color = waSub(), fontSize = 15.sp)
                 }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(filtered) { chat ->
-                        ChatRow(chat, onClick = { onOpenChat(chat) })
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 0.5.dp)
-                    }
+                    items(filtered) { chat -> ChatRow(chat) { onOpenChat(chat) } }
+                }
+            }
+            FloatingActionButton(
+                onClick = onNewChat,
+                containerColor = waGreen(), contentColor = Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            ) { Text("✏", fontSize = 20.sp) }
+        }
+        // Bottom nav (.mobile-bottom-nav).
+        HomeBottomNav(selected = "chats", onChats = {}, onCalls = onOpenCalls, onUpdates = { onShowWebTab("updates") }, onTools = { onShowWebTab("business") })
+    }
+}
+
+/** The app's brand mark — a small rounded accent square with the "H" monogram (the web BrandMark, src/components/BrandMark.jsx). */
+@Composable
+internal fun BrandMark() {
+    Box(
+        modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(waGreen()),
+        contentAlignment = Alignment.Center,
+    ) { Text("H", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp) }
+}
+
+/** The search pill (.wa-search): a --wa-panel rounded field with a search glyph and 15px text — not an outlined box. */
+@Composable
+internal fun SearchPill(value: String, onChange: (String) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 8.dp)
+            .height(44.dp).clip(RoundedCornerShape(22.dp)).background(waPanel()).padding(start = 14.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("🔍", fontSize = 14.sp, color = waSub())
+        Spacer(Modifier.width(10.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) Text("Search", color = waSub(), fontSize = 15.sp)
+            BasicTextField(
+                value = value, onValueChange = onChange, singleLine = true,
+                textStyle = TextStyle(color = waText(), fontSize = 15.sp),
+                cursorBrush = SolidColor(waGreen()),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** The bottom tab bar (.mobile-bottom-nav): --wa-bg/panel background, a hairline top border, four tabs whose label turns
+ *  the active accent colour. Shared by the Chats and Calls screens. */
+@Composable
+fun HomeBottomNav(selected: String, onChats: () -> Unit, onCalls: () -> Unit, onUpdates: () -> Unit, onTools: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().background(waNavBg())) {
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(waLine()))
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HomeTab("💬", "Chats", selected == "chats", onChats)
+            HomeTab("📞", "Calls", selected == "calls", onCalls)
+            HomeTab("◌", "Updates", selected == "updates", onUpdates)
+            HomeTab("🏪", "Tools", selected == "tools", onTools)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.HomeTab(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(icon, fontSize = 20.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp,
+            color = if (selected) waNavActive() else waNavInactive(),
+        )
+    }
+}
+
+/** A chat row (.wa-row): 52px avatar, a two-line body — name (16.5/500) + time on top, preview (14/--wa-sub) + unread
+ *  badge below — exactly as the web lays it out, with no divider between rows. */
+@Composable
+private fun ChatRow(chat: ChatRowData, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ContactAvatar(chat.name, chat.avatar, size = 52)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    chat.name, color = waText(), fontWeight = FontWeight.Medium, fontSize = 16.5.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(chat.time, color = if (chat.unread > 0) waGreen() else waSub(), fontSize = 12.sp, maxLines = 1)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    chat.lastMessage, color = waSub(), fontSize = 14.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                if (chat.unread > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier.heightIn(min = 20.dp).widthIn(min = 20.dp).clip(RoundedCornerShape(10.dp)).background(waBadgeBg()).padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("${chat.unread}", color = waBadgeInk(), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -135,68 +229,11 @@ fun ChatListScreen(
 }
 
 @Composable
-internal fun androidx.compose.foundation.layout.RowScope.HomeTab(selected: Boolean, icon: String, label: String, onClick: () -> Unit) {
-    NavigationBarItem(
-        selected = selected,
-        onClick = onClick,
-        icon = { Text(icon, fontSize = 18.sp) },
-        label = { Text(label, fontSize = 11.sp) },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.primary,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-    )
-}
-
-@Composable
-private fun ChatRow(chat: ChatRowData, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ContactAvatar(chat.name, chat.avatar)
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                chat.name,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Medium,
-                fontSize = 16.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                chat.lastMessage,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(chat.time, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            if (chat.unread > 0) {
-                Spacer(Modifier.size(6.dp))
-                Box(
-                    modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary).size(20.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text("${chat.unread}", color = MaterialTheme.colorScheme.onPrimary, fontSize = 11.sp) }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ContactAvatar(name: String, avatar: String? = null) {
+internal fun ContactAvatar(name: String, avatar: String? = null, size: Int = 48) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val url = remember(avatar) { NativeImage.url(context, avatar) }
     val initials = name.trim().split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase()
-    // Soft pastel avatars with dark ink, matching the web (.avatar-blue/green/coral/yellow/violet in src/styles.css)
-    // same-to-same, rather than bold saturated fills.
+    // Soft pastel avatars with dark ink, matching the web (.avatar-blue/green/coral/yellow/violet in src/styles.css).
     val palette = listOf(
         Color(0xFFDFE6F3) to Color(0xFF4B5C82), // blue
         Color(0xFFDEE4EB) to Color(0xFF43546B), // green
@@ -206,17 +243,16 @@ internal fun ContactAvatar(name: String, avatar: String? = null) {
     )
     val (bg, ink) = palette[(name.hashCode() and 0x7FFFFFFF) % palette.size]
     Box(
-        modifier = Modifier.clip(CircleShape).background(bg).size(48.dp),
+        modifier = Modifier.clip(CircleShape).background(bg).size(size.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Initials show while the photo loads or if there is none; the photo (when it loads) draws over them.
-        Text(initials.ifEmpty { "?" }, color = ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Text(initials.ifEmpty { "?" }, color = ink, fontWeight = FontWeight.SemiBold, fontSize = (size * 0.29f).sp)
         if (url != null) {
             coil.compose.AsyncImage(
                 model = url,
                 imageLoader = NativeImage.loader(context),
                 contentDescription = null,
-                modifier = Modifier.size(48.dp).clip(CircleShape),
+                modifier = Modifier.size(size.dp).clip(CircleShape),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             )
         }

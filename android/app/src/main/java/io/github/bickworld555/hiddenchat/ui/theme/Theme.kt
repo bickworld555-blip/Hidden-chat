@@ -44,6 +44,21 @@ private val LightColors = lightColorScheme(
 @Composable fun bubbleInkColor(): Color = if (isSystemInDarkTheme()) Color(0xFFE3E6EB) else Color(0xFF2B3440)
 @Composable fun bubbleMetaColor(): Color = if (isSystemInDarkTheme()) Color(0xFF9BA1A9) else Color(0xFF7C8690)
 
+// Exact web design tokens (src/styles.css :root / .dark-theme) so the native chat list mirrors the WebView same-to-same:
+// --wa-bg (page), --wa-panel (search / row-active), --wa-text (name ink), --wa-sub (preview/time/muted), --wa-line
+// (dividers), --wa-green (accent). Plus the bottom-nav and unread-badge colors from .mobile-bottom-nav / .wa-badge.
+@Composable fun waBg(): Color = if (isSystemInDarkTheme()) Color(0xFF0D1626) else Color(0xFFFFFFFF)
+@Composable fun waPanel(): Color = if (isSystemInDarkTheme()) Color(0xFF16233A) else Color(0xFFF2F6FB)
+@Composable fun waText(): Color = if (isSystemInDarkTheme()) Color(0xFFE6EDF7) else Color(0xFF0F1B2D)
+@Composable fun waSub(): Color = if (isSystemInDarkTheme()) Color(0xFF8FA3BF) else Color(0xFF5D6F86)
+@Composable fun waLine(): Color = if (isSystemInDarkTheme()) Color(0xFF1E2C45) else Color(0xFFE3EAF3)
+@Composable fun waGreen(): Color = if (isSystemInDarkTheme()) Color(0xFF3B8CFF) else Color(0xFF1A73E8)
+@Composable fun waNavBg(): Color = if (isSystemInDarkTheme()) Color(0xFF1D232B) else Color(0xFFFBFBFC)
+@Composable fun waNavInactive(): Color = Color(0xFF89919B)
+@Composable fun waNavActive(): Color = if (isSystemInDarkTheme()) Color(0xFF3162A2) else Color(0xFF2D6EC3)
+@Composable fun waBadgeBg(): Color = if (isSystemInDarkTheme()) Color(0xFF2573DA) else Color(0xFF1A73E8)
+@Composable fun waBadgeInk(): Color = if (isSystemInDarkTheme()) Color(0xFF0B1628) else Color.White
+
 @Composable
 fun HiddenTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(

@@ -180,12 +180,7 @@ fun CallsScreen(
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                HomeTab(selected = false, icon = "💬", label = "Chats", onClick = onChats)
-                HomeTab(selected = true, icon = "📞", label = "Calls", onClick = {})
-                HomeTab(selected = false, icon = "◌", label = "Updates", onClick = { onShowWebTab("updates") })
-                HomeTab(selected = false, icon = "🏪", label = "Tools", onClick = { onShowWebTab("business") })
-            }
+            HomeBottomNav(selected = "calls", onChats = onChats, onCalls = {}, onUpdates = { onShowWebTab("updates") }, onTools = { onShowWebTab("business") })
         },
         floatingActionButton = {
             FloatingActionButton(
