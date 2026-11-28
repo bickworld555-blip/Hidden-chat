@@ -19,7 +19,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CallMade
+import androidx.compose.material.icons.outlined.CallReceived
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Dialpad
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.PhoneMissed
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.VideocamOff
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -190,7 +200,7 @@ fun CallsScreen(
                 onClick = { sheet = "call" },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) { Icon(Icons.Filled.Call, contentDescription = "New call", modifier = Modifier.size(24.dp)) }
+            ) { Icon(Icons.Outlined.Call, contentDescription = "New call", modifier = Modifier.size(24.dp)) }
         },
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -200,9 +210,9 @@ fun CallsScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    QuickAction("📞", "Call") { sheet = "call" }
-                    QuickAction("⌨", "Keypad") { sheet = "keypad" }
-                    QuickAction("♥", "Favourites") { sheet = "favourite" }
+                    QuickAction(Icons.Outlined.Call, "Call") { sheet = "call" }
+                    QuickAction(Icons.Outlined.Dialpad, "Keypad") { sheet = "keypad" }
+                    QuickAction(Icons.Outlined.FavoriteBorder, "Favourites") { sheet = "favourite" }
                 }
             }
             if (favourites.isNotEmpty()) {
@@ -244,12 +254,12 @@ fun CallsScreen(
 }
 
 @Composable
-private fun QuickAction(icon: String, label: String, onClick: () -> Unit) {
+private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick).padding(8.dp)) {
         Box(
             modifier = Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
-        ) { Text(icon, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary) }
+        ) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) }
         Spacer(Modifier.size(6.dp))
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -272,22 +282,24 @@ private fun CallContactRow(name: String, avatar: String, online: Boolean, onCall
         ContactAvatar(name, avatar)
         Spacer(Modifier.width(14.dp))
         Text(name, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Medium, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        CallButton("📞") { onCall(false) }
+        CallButton(Icons.Outlined.Call) { onCall(false) }
         Spacer(Modifier.width(8.dp))
-        CallButton("🎥") { onCall(true) }
+        CallButton(Icons.Outlined.Videocam) { onCall(true) }
     }
 }
 
 @Composable
 private fun CallLogRow(log: NativeCallLog, onCall: () -> Unit) {
     val missed = isMissed(log)
-    val arrow = if (log.incoming) "↙" else "↗"
+    val metaColor = if (missed) MissedRed else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (log.group) {
-            Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { Text("👥", fontSize = 20.sp) }
+            Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Group, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            }
         } else {
             ContactAvatar(log.name, log.avatar)
         }
@@ -299,7 +311,14 @@ private fun CallLogRow(log: NativeCallLog, onCall: () -> Unit) {
                 fontWeight = FontWeight.Medium, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$arrow ${if (log.video) "🎥" else "📞"} ", fontSize = 12.sp, color = if (missed) MissedRed else MaterialTheme.colorScheme.onSurfaceVariant)
+                // Web: an in/out direction arrow + the call-kind icon (crossed-out when missed), then the label.
+                Icon(if (log.incoming) Icons.Outlined.CallReceived else Icons.Outlined.CallMade, contentDescription = null, tint = metaColor, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(2.dp))
+                Icon(
+                    if (missed) (if (log.video) Icons.Outlined.VideocamOff else Icons.Outlined.PhoneMissed) else if (log.video) Icons.Outlined.Videocam else Icons.Outlined.Call,
+                    contentDescription = null, tint = metaColor, modifier = Modifier.size(13.dp),
+                )
+                Spacer(Modifier.width(4.dp))
                 Text(
                     callRowLabel(log) + " · " + shortTime(log.ts) + if (log.status == "completed" && log.duration > 0) " · ${describeDuration(log.duration)}" else "",
                     fontSize = 12.sp, color = if (missed) MissedRed else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -308,16 +327,16 @@ private fun CallLogRow(log: NativeCallLog, onCall: () -> Unit) {
             }
         }
         Spacer(Modifier.width(8.dp))
-        CallButton(if (log.video) "🎥" else "📞", onClick = onCall)
+        CallButton(if (log.video) Icons.Outlined.Videocam else Icons.Outlined.Call, onClick = onCall)
     }
 }
 
 @Composable
-private fun CallButton(icon: String, onClick: () -> Unit) {
+private fun CallButton(icon: ImageVector, onClick: () -> Unit) {
     Box(
         modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(icon, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary) }
+    ) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
 }
 
 /** The new-call / add-favourite picker: a searchable contact list. [onCall] shows per-row voice/video buttons;
@@ -341,7 +360,7 @@ private fun CallContactPicker(
         ) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp) }
+                IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
             }
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
@@ -359,9 +378,9 @@ private fun CallContactPicker(
                         Spacer(Modifier.width(14.dp))
                         Text(c.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (onCall != null) {
-                            CallButton("📞") { onCall(c.id, false) }
+                            CallButton(Icons.Outlined.Call) { onCall(c.id, false) }
                             Spacer(Modifier.width(8.dp))
-                            CallButton("🎥") { onCall(c.id, true) }
+                            CallButton(Icons.Outlined.Videocam) { onCall(c.id, true) }
                         }
                     }
                 }
@@ -385,7 +404,7 @@ private fun KeypadSheet(onClose: () -> Unit, onDial: (query: String, video: Bool
         Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Keypad", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp) }
+                IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
             }
             OutlinedTextField(
                 value = handle, onValueChange = { handle = it }, singleLine = true,
@@ -397,9 +416,9 @@ private fun KeypadSheet(onClose: () -> Unit, onDial: (query: String, video: Bool
             if (error.isNotEmpty()) { Spacer(Modifier.size(4.dp)); Text(error, fontSize = 12.sp, color = MissedRed) }
             Spacer(Modifier.size(14.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = if (handle.isBlank() || busy) 0.3f else 1f)).clickable { dial(false) }, contentAlignment = Alignment.Center) { Text("📞", fontSize = 24.sp) }
+                Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = if (handle.isBlank() || busy) 0.3f else 1f)).clickable { dial(false) }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Call, contentDescription = "Voice call", tint = Color.White, modifier = Modifier.size(26.dp)) }
                 Spacer(Modifier.width(24.dp))
-                Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = if (handle.isBlank() || busy) 0.3f else 1f)).clickable { dial(true) }, contentAlignment = Alignment.Center) { Text("🎥", fontSize = 24.sp) }
+                Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = if (handle.isBlank() || busy) 0.3f else 1f)).clickable { dial(true) }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Videocam, contentDescription = "Video call", tint = Color.White, modifier = Modifier.size(26.dp)) }
             }
         }
     }

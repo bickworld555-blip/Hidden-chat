@@ -121,9 +121,10 @@ fun SettingsScreen(
     }
 }
 
-/** The web's .wa-info-header: a --wa-bg bar (min-height 60) with a muted back arrow and a 19/500 title, under a hairline. */
+/** The web's .wa-info-header: a --wa-bg bar (min-height 60) with a muted back arrow and a 19/500 title, under a hairline.
+ *  [trailing] renders an optional action (e.g. a "Create" button) at the right. */
 @Composable
-internal fun InfoHeader(title: String, onBack: () -> Unit) {
+internal fun InfoHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     Column(modifier = Modifier.fillMaxWidth().background(waBg())) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp),
@@ -133,9 +134,25 @@ internal fun InfoHeader(title: String, onBack: () -> Unit) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = waSub(), modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(18.dp))
-            Text(title, color = waText(), fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(title, color = waText(), fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+            if (trailing != null) trailing()
         }
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(waLine()))
+    }
+}
+
+/** A contact list row for the pickers — a pastel avatar + the name, no divider, matching the chat-list .wa-row. An
+ *  optional [trailing] holds a selection marker (new-group multi-select). */
+@Composable
+internal fun PickerRow(name: String, avatar: String, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ContactAvatar(name, avatar)
+        Spacer(Modifier.width(14.dp))
+        Text(name, color = waText(), fontWeight = FontWeight.Medium, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (trailing != null) { Spacer(Modifier.width(12.dp)); trailing() }
     }
 }
 

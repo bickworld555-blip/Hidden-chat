@@ -147,7 +147,7 @@ internal fun BrandMark() {
 
 /** The search pill (.wa-search): a --wa-panel rounded field with a search glyph and 15px text — not an outlined box. */
 @Composable
-internal fun SearchPill(value: String, onChange: (String) -> Unit) {
+internal fun SearchPill(value: String, onChange: (String) -> Unit, placeholder: String = "Search") {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 8.dp)
             .height(44.dp).clip(RoundedCornerShape(22.dp)).background(waPanel()).padding(start = 14.dp, end = 8.dp),
@@ -156,7 +156,7 @@ internal fun SearchPill(value: String, onChange: (String) -> Unit) {
         Icon(Icons.Outlined.Search, contentDescription = null, tint = waSub(), modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text("Search", color = waSub(), fontSize = 15.sp)
+            if (value.isEmpty()) Text(placeholder, color = waSub(), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = true,
                 textStyle = TextStyle(color = waText(), fontSize = 15.sp),
