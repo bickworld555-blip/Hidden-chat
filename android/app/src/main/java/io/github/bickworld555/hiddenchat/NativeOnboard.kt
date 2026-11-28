@@ -51,6 +51,12 @@ object NativeOnboard {
                 android.util.Log.w("NativeOnboard", "e2e registration failed (will retry)", failed)
             }
         }
+
+        // 4) Keep the WebView engine in sync so its session-backed inner options (Tools / Updates) are not signed out on
+        // a fresh native login: hand it the SAME auth result (durable pendingAuth) to run its own acceptSession. Native
+        // stays primary and the native UI is not disturbed — the WebView consumes this the first time it is brought
+        // forward for a handoff tab (takePendingAuth on becoming visible).
+        NativeUiBridge.requestAuth(raw)
         return true
     }
 }

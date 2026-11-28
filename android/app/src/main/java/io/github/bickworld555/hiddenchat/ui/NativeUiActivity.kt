@@ -72,13 +72,19 @@ class NativeUiActivity : FragmentActivity() {
                     // Native onboarding: collects credentials, calls /api/v1/auth/* natively, hands the server's exact
                     // result to the WebView engine (which runs the audited key/device-list registration + session).
                     AuthScreen(onAuthenticated = { raw ->
-                        // Native acceptSession (no WebView hand-off): write the session, make native the key owner,
-                        // install the native core, and register this device's E2E keys + device list + preview key —
-                        // all natively (NativeOnboard). Off the main thread (register does network); the session poll
-                        // above flips signedIn to the chat list the moment RelaySession is written.
+                        // Native acceptSession is PRIMARY: NativeOnboard writes the session, makes native the key owner,
+                        // installs the native core and registers this device's E2E keys + device list + preview key, then
+                        // the session poll above flips signedIn to the chat list. It also hands the SAME result to the
+                        // WebView (requestAuth → pendingAuth); bringing the engine forward lets it consume that and run its
+                        // own acceptSession, so the WebView is signed in too — otherwise its `!userId → nativeClearSession`
+                        // effect would clear the native session on the next launch, and the Tools/Updates hand-off tabs
+                        // would show signed-out. The engine returns to the native UI itself (nativeOpenUi) when done.
                         Thread({
                             val ok = io.github.bickworld555.hiddenchat.NativeOnboard.accept(applicationContext, raw)
-                            if (!ok) mainHandler.post { toast("Couldn't complete sign-in. Try again.") }
+                            mainHandler.post {
+                                if (ok) io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                                else toast("Couldn't complete sign-in. Try again.")
+                            }
                         }, "native-onboard").start()
                         true
                     })
@@ -723,9 +729,11 @@ class NativeUiActivity : FragmentActivity() {
     // WebView takes the socket back when the native UI is hidden. Otherwise the legacy write-only NativeSendSocket.
     override fun onStart() {
         super.onStart()
-        // Keep the WebView engine alive underneath, and reflect a session that appeared (e.g. right after native auth).
+        // Keep the WebView engine alive underneath, and reflect the REAL session both ways — a session that appeared
+        // (right after native auth) signs us in, and one that is gone (after a native sign-out, even if the app was only
+        // backgrounded + resumed rather than restarted) returns to onboarding, so a stale signed-in flag cannot linger.
         io.github.bickworld555.hiddenchat.AppActivity.ensureEngine(this)
-        if (io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)) signedIn.value = true
+        signedIn.value = io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)
         val owns = NativeForegroundSocket.owns(applicationContext)
         android.util.Log.i("NFS", "NativeUiActivity.onStart owns=$owns")
         if (owns) {
@@ -742,9 +750,10 @@ class NativeUiActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // The engine may have written the session (after a native sign-in) while we were covered; reflect it now so the
-        // UI is on the chat list when the native UI returns to the front, not still on the onboarding screen.
-        if (io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)) signedIn.value = true
+        // Reflect the REAL session both ways on resume: a session written while we were covered puts us on the chat
+        // list; a session cleared by a sign-out (app only backgrounded + resumed, not restarted) returns to onboarding,
+        // so a stale signed-in flag cannot linger after sign-out.
+        signedIn.value = io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)
     }
 
     override fun onStop() {

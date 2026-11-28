@@ -30,6 +30,12 @@ object NativeSignOut {
         NativeBackground.setEnabledForAccount(app, null)
         CryptoCores.install(null)
         RelaySession.clear(app)
+
+        // 4) Keep the WebView engine in sync: run its own logout (clears its JS session + account store, headless — it
+        // listens for the nativeUiSignOut event) and drop any pending native-auth result so a stale session can never
+        // re-sign-in a handoff tab after sign-out.
+        NativeUiBridge.requestSignOut()
+        NativeUiBridge.pendingAuth = null
         return true
     }
 }
