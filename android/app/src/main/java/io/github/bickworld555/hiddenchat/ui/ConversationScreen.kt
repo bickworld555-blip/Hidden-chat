@@ -1466,7 +1466,7 @@ private fun MessageBubble(
 // The accent-blue "read" double-tick, matching the web's --wa-tick-read token (#1a73e8 light / #7cc4ff dark).
 @androidx.compose.runtime.Composable
 private fun readTickColor(): androidx.compose.ui.graphics.Color =
-    if (androidx.compose.foundation.isSystemInDarkTheme()) androidx.compose.ui.graphics.Color(0xFF7CC4FF)
+    if (io.github.bickworld555.hiddenchat.ui.theme.hmIsDark()) androidx.compose.ui.graphics.Color(0xFF7CC4FF)
     else androidx.compose.ui.graphics.Color(0xFF1A73E8)
 
 /** The tick glyph for a sent message's status: ✓ sent, ✓✓ delivered/read, ⧗ waiting, ✕ failed, none when unknown. */

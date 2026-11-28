@@ -55,7 +55,14 @@ class NativeUiActivity : FragmentActivity() {
         // The messaging engine is the WebView (auth, socket, E2E). As the launcher, make sure it is running underneath.
         io.github.bickworld555.hiddenchat.AppActivity.ensureEngine(this)
         setContent {
-            HiddenTheme {
+            // Native display settings (Settings › Chats › Theme and Settings › Accessibility › Font size), applied live:
+            // the Theme override repaints every token and the font-size multiplier scales all text through HiddenTheme.
+            // Held at the composition root so the settings sub-screens below can change them and the whole UI reflows.
+            var themeMode by remember { mutableStateOf(io.github.bickworld555.hiddenchat.ui.NativeAppSettings.themeMode(applicationContext)) }
+            var fontSizeId by remember { mutableStateOf(io.github.bickworld555.hiddenchat.ui.NativeAppSettings.fontSize(applicationContext)) }
+            val themeOverride = when (themeMode) { "light" -> false; "dark" -> true; else -> null }
+            val fontScale = when (fontSizeId) { "small" -> 0.85f; "large" -> 1.15f; "xlarge" -> 1.3f; else -> 1f }
+            HiddenTheme(override = themeOverride, fontScale = fontScale) {
                 val authed by signedIn.collectAsState()
                 // After a native sign-in the session (RelaySession) is written by the engine a moment later; poll for it
                 // while signed out so the UI switches from onboarding to the chat list as soon as the sign-in is
@@ -310,10 +317,23 @@ class NativeUiActivity : FragmentActivity() {
                 BackHandler(enabled = showContactShare) { showContactShare = false }
                 BackHandler(enabled = forwardingMessages.isNotEmpty()) { forwardingMessages = emptyList() }
                 // Native shell: a sub-screen returns to Settings; Settings returns to the chat list.
-                BackHandler(enabled = !locked && (screen == "profile" || screen == "contacts" || screen == "devices")) { screen = "settings" }
+                BackHandler(enabled = !locked && (screen == "profile" || screen == "devices" ||
+                    screen == "account" || screen == "privacy" || screen == "chats_settings" || screen == "accessibility" || screen == "language")) {
+                    screen = "settings"
+                }
+                // Contacts is reached from the Account sub-screen, so it steps back there.
+                BackHandler(enabled = !locked && screen == "contacts") { screen = "account" }
                 BackHandler(enabled = !locked && screen == "settings") { screen = "chats" }
 
                 val current = openChat
+                // Settings hand-off: the data-heavy, backend-coupled Settings items (Subscription, Lists, Notifications,
+                // Storage, Facebook & Instagram, backup, Help, Feedback, Invite, change-password, username, delete) open
+                // the audited WebView flow. The target is a deep-link token "<tab>#<sheet>" (e.g. "tools#backup"); the web
+                // consumes it on becoming visible (App.jsx) — switch to the tab and open the sheet. Bring the engine forward.
+                val settingsHandoff: (String) -> Unit = { target ->
+                    NativeUiBridge.requestShowTab(target)
+                    io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                }
                 Box(Modifier.fillMaxSize()) {
                 when {
                     // Phase 1 self sign-out in progress: a brief gate while the engine runs the audited logout; once the
@@ -345,7 +365,7 @@ class NativeUiActivity : FragmentActivity() {
                             screen = "chats"
                             openChat = ChatRowData(contact.id, contact.name, "", "", 0, contact.avatar)
                         },
-                        onBack = { screen = "settings" },
+                        onBack = { screen = "account" },
                     )
                     screen == "settings" -> SettingsScreen(
                         accountId = accountId,
@@ -355,8 +375,13 @@ class NativeUiActivity : FragmentActivity() {
                         onToggleAppLock = { on -> NativeSecurity.setAppLock(applicationContext, on); appLock = on },
                         unlockAvailable = NativeSecurity.unlockStatus(applicationContext) == "available",
                         onOpenProfile = { screen = "profile" },
-                        onOpenContacts = { screen = "contacts" },
                         onOpenDevices = { screen = "devices" },
+                        onOpenAccount = { screen = "account" },
+                        onOpenPrivacy = { screen = "privacy" },
+                        onOpenChats = { screen = "chats_settings" },
+                        onOpenAccessibility = { screen = "accessibility" },
+                        onOpenLanguage = { screen = "language" },
+                        onHandoff = settingsHandoff,
                         // Native sign-out (no WebView hand-off): server logout + native E2E key wipe + session clear
                         // (NativeSignOut), off the main thread. signingOut shows the gate; the session poll above then
                         // sees RelaySession gone and returns to onboarding.
@@ -366,6 +391,35 @@ class NativeUiActivity : FragmentActivity() {
                         },
                         onBack = { screen = "chats" },
                     )
+                    screen == "account" -> AccountScreen(
+                        appLock = appLock,
+                        onToggleAppLock = { on -> NativeSecurity.setAppLock(applicationContext, on); appLock = on },
+                        unlockAvailable = NativeSecurity.unlockStatus(applicationContext) == "available",
+                        onOpenContacts = { screen = "contacts" },
+                        onHandoff = settingsHandoff,
+                        onBack = { screen = "settings" },
+                    )
+                    screen == "privacy" -> PrivacyScreen(
+                        secureScreen = secureScreen,
+                        onToggleSecureScreen = { on -> NativeSecurity.setSecureScreen(this@NativeUiActivity, on); secureScreen = on },
+                        appLock = appLock,
+                        onToggleAppLock = { on -> NativeSecurity.setAppLock(applicationContext, on); appLock = on },
+                        unlockAvailable = NativeSecurity.unlockStatus(applicationContext) == "available",
+                        onHandoff = settingsHandoff,
+                        onBack = { screen = "settings" },
+                    )
+                    screen == "chats_settings" -> ChatsSettingsScreen(
+                        themeMode = themeMode,
+                        onChangeTheme = { mode -> themeMode = mode; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setThemeMode(applicationContext, mode) },
+                        onHandoff = settingsHandoff,
+                        onBack = { screen = "settings" },
+                    )
+                    screen == "accessibility" -> AccessibilityScreen(
+                        fontSize = fontSizeId,
+                        onChangeFontSize = { id -> fontSizeId = id; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setFontSize(applicationContext, id) },
+                        onBack = { screen = "settings" },
+                    )
+                    screen == "language" -> AppLanguageScreen(onBack = { screen = "settings" })
                     // Item 4 forwarding + multi-select: pick a target chat, then send each chosen message there with the
                     // forwarded flag, oldest-first (the list is already in chat order).
                     forwardingMessages.isNotEmpty() -> NewChatScreen(

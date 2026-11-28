@@ -597,7 +597,17 @@ export default function App() {
       // native UI back over it), the same durable backstop the call/sign-out handoffs use against a frozen WebView.
       try {
         const tab = await nativeTakePendingUiTab();
-        if (tab) { setMobileActiveTab(tab); return; }
+        if (tab) {
+          // The native Settings tree hands data-heavy items off as a deep-link token "<tab>#<sheet>" (e.g. "tools#backup",
+          // "tools#privacy", "tools#notifications"): switch to the base tab and open that exact sheet/screen here, so the
+          // audited web flow lands directly on the item the native row named rather than just its tab.
+          const [base, deep] = String(tab).split('#');
+          if (base) setMobileActiveTab(base);
+          if (deep === 'notifications') setNotificationsOpen(true);
+          else if (deep === 'account' || deep === 'privacy' || deep === 'devices') setAccountSettingsOpen(deep);
+          else if (deep) setParitySheet(deep);
+          return;
+        }
       } catch { /* fall through */ }
       // Calls tab: a favourite toggle the native Calls screen asked for while the WebView was frozen (backstop to the
       // live nativeUiFavourite handler). Apply it and keep going — this does not change navigation.
