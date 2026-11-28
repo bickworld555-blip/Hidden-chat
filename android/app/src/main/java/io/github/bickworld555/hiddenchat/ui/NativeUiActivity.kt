@@ -8,8 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import io.github.bickworld555.hiddenchat.NativeCallManager
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -193,6 +197,39 @@ class NativeUiActivity : FragmentActivity() {
                     if (grants.values.any { it }) sendLocation() else toast("Location permission is needed.")
                 }
 
+                // Native calls (gated behind hm_native_calls): the mic — and the camera for a video call — must be
+                // granted before the native WebRTC engine opens the device, so a call start/accept runs through this.
+                var pendingCallAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+                val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+                    val action = pendingCallAction; pendingCallAction = null
+                    if (grants.values.all { it }) action?.invoke() else toast("Microphone permission is needed for calls.")
+                }
+                fun ensureCallPermsThen(video: Boolean, action: () -> Unit) {
+                    val needed = buildList {
+                        add(android.Manifest.permission.RECORD_AUDIO)
+                        if (video) add(android.Manifest.permission.CAMERA)
+                    }
+                    val missing = needed.filter {
+                        androidx.core.content.ContextCompat.checkSelfPermission(this@NativeUiActivity, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    }
+                    if (missing.isEmpty()) action() else { pendingCallAction = action; callPermission.launch(missing.toTypedArray()) }
+                }
+                // A call button: native (ring + signaling + screen, no WebView) when hm_native_calls is on, else the
+                // existing WebView call path (ask the engine to place it and bring the WebView forward).
+                fun startNativeOrWebCall(peerId: String, name: String, avatar: String, video: Boolean) {
+                    if (NativeCallManager.enabled(applicationContext)) {
+                        ensureCallPermsThen(video) { NativeCallManager.startOutgoing(applicationContext, peerId, name, avatar, video) }
+                    } else {
+                        NativeUiBridge.requestCall(peerId, video)
+                        io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                    }
+                }
+                fun resolvePeer(peerId: String): Pair<String, String> {
+                    contacts.firstOrNull { it.id == peerId }?.let { return it.name to it.avatar }
+                    chats.firstOrNull { it.id == peerId }?.let { return it.name to it.avatar }
+                    return peerId to ""
+                }
+
                 LaunchedEffect(Unit) {
                     accountId = withContext(Dispatchers.IO) { runCatching { store?.owner() }.getOrNull() ?: "" }
                 }
@@ -258,6 +295,7 @@ class NativeUiActivity : FragmentActivity() {
                 BackHandler(enabled = !locked && screen == "settings") { screen = "chats" }
 
                 val current = openChat
+                Box(Modifier.fillMaxSize()) {
                 when {
                     // Phase 1 self sign-out in progress: a brief gate while the engine runs the audited logout; once the
                     // session is cleared, signedIn flips and the whole signed-in tree unmounts to the onboarding screen.
@@ -394,8 +432,8 @@ class NativeUiActivity : FragmentActivity() {
                         // (always populated natively) merged with the mirrored contacts, groups excluded.
                         contacts = (contacts + chats.filter { !it.id.startsWith("group:") }.map { ContactRowData(it.id, it.name, it.avatar) }).distinctBy { it.id },
                         onCall = { peerId, video ->
-                            NativeUiBridge.requestCall(peerId, video)
-                            io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                            val (name, avatar) = resolvePeer(peerId)
+                            startNativeOrWebCall(peerId, name, avatar, video)
                         },
                         onToggleFavourite = { chatId -> NativeUiBridge.requestFavourite(chatId) },
                         onKeypadCall = { query, video, onResult ->
@@ -403,8 +441,8 @@ class NativeUiActivity : FragmentActivity() {
                                 val found = runCatching { NativeLookup.account(applicationContext, query) }.getOrNull()
                                 mainHandler.post {
                                     if (found != null) {
-                                        NativeUiBridge.requestCall(found.id, video)
-                                        io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                                        val (name, avatar) = resolvePeer(found.id)
+                                        startNativeOrWebCall(found.id, name.ifBlank { found.id }, avatar, video)
                                         onResult(true)
                                     } else onResult(false)
                                 }
@@ -575,19 +613,12 @@ class NativeUiActivity : FragmentActivity() {
                                     }, "native-disappear").start()
                                 }
                             },
-                            // Phase 4 calls: voice/video for a direct chat. The native UI has no call engine of its own,
-                            // so it asks the WebView engine to place the call (the same initiateCall a missed-call
-                            // "call back" uses) and brings the WebView to the front so its call screen shows. The call's
-                            // media runs natively when hm_native_calls is on, else on the WebView — the button is the same.
+                            // Phase 4 calls: voice/video for a direct chat. When hm_native_calls is on this places a FULLY
+                            // native call (native ring/signaling/screen, no WebView); otherwise it falls back to asking the
+                            // WebView engine to place the call and bringing it forward. Same button either way.
                             canCall = !isGroup,
-                            onVoiceCall = {
-                                NativeUiBridge.requestCall(current.id, false)
-                                io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
-                            },
-                            onVideoCall = {
-                                NativeUiBridge.requestCall(current.id, true)
-                                io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
-                            },
+                            onVoiceCall = { startNativeOrWebCall(current.id, current.name, current.avatar, false) },
+                            onVideoCall = { startNativeOrWebCall(current.id, current.name, current.avatar, true) },
                             // Phase 1 contact management: block/unblock/report/delete this direct chat through the
                             // engine's audited owner (store.blockChat/unblockChat/deleteChat + the report endpoint). The
                             // UI updates optimistically; the authoritative state reflects on the next mirror.
@@ -616,6 +647,14 @@ class NativeUiActivity : FragmentActivity() {
                             },
                         )
                     }
+                }
+                // Native call overlay — drawn above every screen, driven only by NativeCallManager (no WebView): the
+                // incoming ring (accept/decline), the outgoing "Ringing…", and the in-call controls. Accepting an
+                // incoming call first ensures the mic/camera permission.
+                val callState by NativeCallManager.state.collectAsState()
+                callState?.let { cs ->
+                    NativeCallScreen(cs, onAccept = { ensureCallPermsThen(cs.video) { NativeCallManager.accept(applicationContext) } })
+                }
                 }
             }
         }

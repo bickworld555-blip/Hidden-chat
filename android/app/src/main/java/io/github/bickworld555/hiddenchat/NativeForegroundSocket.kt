@@ -215,8 +215,16 @@ object NativeForegroundSocket {
                 if (peer != null) appContext?.let { NativeStore.get(it)?.setDisappearSeconds(peer, seconds) }
                 sink?.forward(text)
             }
-            // Every other frame (call:*, message:ack, message:read, message:reaction, presence:update, error,
-            // xmpp:wake, …) stays the WebView's job for now — hand it over untouched.
+            // Call signaling: when the native call path is enabled (default-off `hm_native_calls`), the native call
+            // brain ([NativeCallManager]) owns the whole call — offer/answer/ICE/ringing/end drive the native engine and
+            // the native call screen, with NO WebView. With the flag off this falls through to the WebView engine exactly
+            // as before. Other call:* frames (invite/invite-reply for group calls) stay the WebView's job.
+            "call:signal" -> {
+                val ctx = appContext
+                if (ctx != null && NativeCallManager.enabled(ctx)) NativeCallManager.onSignal(ctx, event) else sink?.forward(text)
+            }
+            // Every other frame (call:invite, message:ack, message:read, presence:update, error, xmpp:wake, …) stays the
+            // WebView's job for now — hand it over untouched.
             else -> sink?.forward(text)
         }
     }

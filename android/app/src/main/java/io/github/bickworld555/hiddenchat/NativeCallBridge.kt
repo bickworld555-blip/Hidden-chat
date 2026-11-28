@@ -156,8 +156,9 @@ object NativeCallBridge {
         override fun onRemoteVideo() = emit("callRemoteVideo", mapOf("callId" to callId))
     }
 
-    /** The account's ICE servers (STUN + TURN-REST), fetched natively from the same endpoint the WebView uses. */
-    private fun iceServers(context: Context): List<PeerConnection.IceServer> {
+    /** The account's ICE servers (STUN + TURN-REST), fetched natively from the same endpoint the WebView uses.
+     *  `internal` so the fully-native call path ([NativeCallManager]) reuses the same fetch. Blocking I/O — off-thread. */
+    internal fun iceServers(context: Context): List<PeerConnection.IceServer> {
         val server = NativeServer.from(context) ?: return emptyList()
         val config = server.getJson("/api/v1/rtc-config") ?: return emptyList()
         val list = Json.list(config["iceServers"]) ?: return emptyList()
