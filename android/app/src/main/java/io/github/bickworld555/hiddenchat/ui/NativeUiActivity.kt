@@ -72,13 +72,15 @@ class NativeUiActivity : FragmentActivity() {
                     // Native onboarding: collects credentials, calls /api/v1/auth/* natively, hands the server's exact
                     // result to the WebView engine (which runs the audited key/device-list registration + session).
                     AuthScreen(onAuthenticated = { raw ->
-                        val ok = NativeUiBridge.requestAuth(raw)
-                        // Bring the WebView engine to the front so it resumes and runs the audited acceptSession (E2E
-                        // key/device-list registration + session). It pulls the durable pending result on becoming
-                        // visible, writes RelaySession, then brings the native UI back (openNativeUi) — onStart then
-                        // flips signedIn from a REAL session. No optimistic flip: we wait for the engine to confirm.
-                        io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
-                        ok
+                        // Native acceptSession (no WebView hand-off): write the session, make native the key owner,
+                        // install the native core, and register this device's E2E keys + device list + preview key —
+                        // all natively (NativeOnboard). Off the main thread (register does network); the session poll
+                        // above flips signedIn to the chat list the moment RelaySession is written.
+                        Thread({
+                            val ok = io.github.bickworld555.hiddenchat.NativeOnboard.accept(applicationContext, raw)
+                            if (!ok) mainHandler.post { toast("Couldn't complete sign-in. Try again.") }
+                        }, "native-onboard").start()
+                        true
                     })
                     return@HiddenTheme
                 }
@@ -349,7 +351,13 @@ class NativeUiActivity : FragmentActivity() {
                         onOpenProfile = { screen = "profile" },
                         onOpenContacts = { screen = "contacts" },
                         onOpenDevices = { screen = "devices" },
-                        onSignOut = { NativeUiBridge.requestSignOut(); signingOut = true },
+                        // Native sign-out (no WebView hand-off): server logout + native E2E key wipe + session clear
+                        // (NativeSignOut), off the main thread. signingOut shows the gate; the session poll above then
+                        // sees RelaySession gone and returns to onboarding.
+                        onSignOut = {
+                            signingOut = true
+                            Thread({ io.github.bickworld555.hiddenchat.NativeSignOut.signOut(applicationContext) }, "native-signout").start()
+                        },
                         onBack = { screen = "chats" },
                     )
                     // Item 4 forwarding + multi-select: pick a target chat, then send each chosen message there with the
