@@ -123,9 +123,14 @@ class NativeServer private constructor(private val origin: String, private val t
     // [filename] names the DECRYPTED content for the server's content-type (the extension drives it): an attachment
     // carries its name in the ref so this stays "encrypted.bin", but a voice note has no name in its ref, so the caller
     // passes "voice.ogg"/"voice.m4a" so the recipient recovers the right audio mime (src/voice.js voiceMimeFromDisposition).
-    fun uploadMedia(receiverId: String, ciphertext: ByteArray, filename: String = "encrypted.bin"): String? {
+    fun uploadMedia(target: String, ciphertext: ByteArray, filename: String = "encrypted.bin"): String? {
         val octet = "application/octet-stream".toMediaType()
-        val url = origin + "/api/v1/media?receiverId=" + java.net.URLEncoder.encode(receiverId, "UTF-8")
+        // The media endpoint takes SEPARATE receiverId / groupId query params (server attachmentTarget): a group chat
+        // ("group:<id>") uploads with groupId=<bare id>, a direct chat with receiverId=<userId>. Passing a group id as
+        // receiverId matches no user → 400, and the later group-message POST then refuses the un-owned attachment.
+        val query = if (target.startsWith("group:")) "groupId=" + java.net.URLEncoder.encode(target.removePrefix("group:"), "UTF-8")
+        else "receiverId=" + java.net.URLEncoder.encode(target, "UTF-8")
+        val url = "$origin/api/v1/media?$query"
         val request = Request.Builder().url(url)
             .post(ciphertext.toRequestBody(octet))
             .header("Authorization", "Bearer $token")
