@@ -135,6 +135,9 @@ dependencies {
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.ui:ui-tooling-preview'
     implementation 'androidx.compose.material3:material3'
+    // Monochrome vector icons (nav / search / FAB) so they tint to the web's accent/muted colours, matching the web's
+    // lucide icons same-to-same instead of coloured emoji.
+    implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
     // Step 5: avatar images in the native UI (auth-gated, loaded via the session token over the existing OkHttp).

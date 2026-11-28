@@ -21,10 +21,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.MapsUgc
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,7 +129,7 @@ fun ChatListScreen(
                 onClick = onNewChat,
                 containerColor = waGreen(), contentColor = Color.White,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            ) { Text("✏", fontSize = 20.sp) }
+            ) { Icon(Icons.Outlined.MapsUgc, contentDescription = "New chat", modifier = Modifier.size(24.dp)) }
         }
         // Bottom nav (.mobile-bottom-nav).
         HomeBottomNav(selected = "chats", onChats = {}, onCalls = onOpenCalls, onUpdates = { onShowWebTab("updates") }, onTools = { onShowWebTab("business") })
@@ -144,7 +153,7 @@ internal fun SearchPill(value: String, onChange: (String) -> Unit) {
             .height(44.dp).clip(RoundedCornerShape(22.dp)).background(waPanel()).padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("🔍", fontSize = 14.sp, color = waSub())
+        Icon(Icons.Outlined.Search, contentDescription = null, tint = waSub(), modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Text("Search", color = waSub(), fontSize = 15.sp)
@@ -168,27 +177,26 @@ fun HomeBottomNav(selected: String, onChats: () -> Unit, onCalls: () -> Unit, on
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HomeTab("💬", "Chats", selected == "chats", onChats)
-            HomeTab("📞", "Calls", selected == "calls", onCalls)
-            HomeTab("◌", "Updates", selected == "updates", onUpdates)
-            HomeTab("🏪", "Tools", selected == "tools", onTools)
+            // The web's lucide icons (MobileBottomNav.jsx): MessageCircle / Phone / CircleDashed / Store.
+            HomeTab(Icons.Outlined.ChatBubbleOutline, "Chats", selected == "chats", onChats)
+            HomeTab(Icons.Outlined.Call, "Calls", selected == "calls", onCalls)
+            HomeTab(Icons.Outlined.RadioButtonUnchecked, "Updates", selected == "updates", onUpdates)
+            HomeTab(Icons.Outlined.Storefront, "Tools", selected == "tools", onTools)
         }
     }
 }
 
 @Composable
-private fun RowScope.HomeTab(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun RowScope.HomeTab(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val tint = if (selected) waNavActive() else waNavInactive()
     Column(
         modifier = Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(icon, fontSize = 20.sp)
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(4.dp))
-        Text(
-            label, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp,
-            color = if (selected) waNavActive() else waNavInactive(),
-        )
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp, color = tint)
     }
 }
 
