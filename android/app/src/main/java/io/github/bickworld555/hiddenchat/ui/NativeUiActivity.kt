@@ -101,6 +101,7 @@ class NativeUiActivity : FragmentActivity() {
                         channels = withContext(Dispatchers.IO) { runCatching { io.github.bickworld555.hiddenchat.NativeStatus.channels(applicationContext) }.getOrDefault(emptyList()) }
                     }
                 }
+                var showTools by remember { mutableStateOf(false) }
                 var showNewChat by remember { mutableStateOf(false) }
                 // Stage 1 native groups: the group-creation picker (reached from the new-chat picker's "New group").
                 var showNewGroup by remember { mutableStateOf(false) }
@@ -247,6 +248,7 @@ class NativeUiActivity : FragmentActivity() {
                 BackHandler(enabled = openChat != null) { openChat = null }
                 BackHandler(enabled = showCalls && openChat == null) { showCalls = false }
                 BackHandler(enabled = showUpdates && openChat == null) { showUpdates = false }
+                BackHandler(enabled = showTools && openChat == null) { showTools = false }
                 BackHandler(enabled = showNewChat) { showNewChat = false }
                 BackHandler(enabled = showNewGroup) { showNewGroup = false }
                 BackHandler(enabled = showContactShare) { showContactShare = false }
@@ -352,6 +354,19 @@ class NativeUiActivity : FragmentActivity() {
                         onBack = { showNewChat = false },
                         onNewGroup = { showNewChat = false; showNewGroup = true },
                     )
+                    // Native Tools tab: a faithful native port of the web phone Tools menu (the inline BusinessTools groups).
+                    // Every inner option (catalogue, labels, greeting/away auto-messages, short link, broadcasts, lists) reads
+                    // or writes business data behind the audited engine and its forms, so each row hands off to the WebView
+                    // Tools tab (onOpenWeb → requestShowTab("business")).
+                    showTools && current == null -> ToolsScreen(
+                        onOpenWeb = {
+                            NativeUiBridge.requestShowTab("business")
+                            io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                        },
+                        onChats = { showTools = false },
+                        onCalls = { showTools = false; showCalls = true },
+                        onUpdates = { showTools = false; showUpdates = true },
+                    )
                     // Native Updates tab: a faithful native port of the web UpdatesView (status feed + channels). Viewing a
                     // story, posting a status, or opening a channel hands off to the audited engine (the status content is
                     // E2E; onOpenWeb shows the WebView Updates tab).
@@ -364,6 +379,7 @@ class NativeUiActivity : FragmentActivity() {
                         },
                         onChats = { showUpdates = false },
                         onCalls = { showUpdates = false; showCalls = true },
+                        onOpenTools = { showUpdates = false; showTools = true },
                         onShowWebTab = { tab ->
                             NativeUiBridge.requestShowTab(tab)
                             io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
@@ -397,6 +413,7 @@ class NativeUiActivity : FragmentActivity() {
                         onOpenSettings = { showCalls = false; screen = "settings" },
                         onChats = { showCalls = false },
                         onOpenUpdates = { showCalls = false; showUpdates = true },
+                        onOpenTools = { showCalls = false; showTools = true },
                         onShowWebTab = { tab ->
                             NativeUiBridge.requestShowTab(tab)
                             io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
@@ -410,8 +427,9 @@ class NativeUiActivity : FragmentActivity() {
                         onOpenSettings = { screen = "settings" },
                         onOpenCalls = { showCalls = true },
                         onOpenUpdates = { showUpdates = true },
-                        // Tools is the web app's own view — ask the WebView to show that tab and bring it forward. Calls
-                        // and Updates are now native (onOpenCalls / onOpenUpdates).
+                        onOpenTools = { showTools = true },
+                        // Calls, Updates and Tools are now native (onOpenCalls / onOpenUpdates / onOpenTools). onShowWebTab
+                        // remains for any other hand-off a row still needs to make to the WebView.
                         onShowWebTab = { tab ->
                             NativeUiBridge.requestShowTab(tab)
                             io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)

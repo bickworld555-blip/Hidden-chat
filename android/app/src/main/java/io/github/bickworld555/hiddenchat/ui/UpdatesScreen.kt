@@ -69,6 +69,7 @@ fun UpdatesScreen(
     onOpenWeb: () -> Unit,
     onChats: () -> Unit,
     onCalls: () -> Unit,
+    onOpenTools: () -> Unit = {},
     onShowWebTab: (String) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -124,7 +125,7 @@ fun UpdatesScreen(
             }
         }
 
-        HomeBottomNav(selected = "updates", onChats = onChats, onCalls = onCalls, onUpdates = {}, onTools = { onShowWebTab("business") })
+        HomeBottomNav(selected = "updates", onChats = onChats, onCalls = onCalls, onUpdates = {}, onTools = onOpenTools)
     }
 }
 

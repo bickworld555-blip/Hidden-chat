@@ -168,6 +168,7 @@ fun CallsScreen(
     onOpenSettings: () -> Unit,
     onChats: () -> Unit,
     onOpenUpdates: () -> Unit = {},
+    onOpenTools: () -> Unit = {},
     onShowWebTab: (String) -> Unit,
 ) {
     val logs = remember(callLogsJson) { parseCallLogs(callLogsJson) }
@@ -194,7 +195,7 @@ fun CallsScreen(
             )
         },
         bottomBar = {
-            HomeBottomNav(selected = "calls", onChats = onChats, onCalls = {}, onUpdates = onOpenUpdates, onTools = { onShowWebTab("business") })
+            HomeBottomNav(selected = "calls", onChats = onChats, onCalls = {}, onUpdates = onOpenUpdates, onTools = onOpenTools)
         },
         floatingActionButton = {
             FloatingActionButton(

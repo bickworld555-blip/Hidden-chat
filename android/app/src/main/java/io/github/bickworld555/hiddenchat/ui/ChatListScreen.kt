@@ -82,6 +82,7 @@ fun ChatListScreen(
     onShowWebTab: (String) -> Unit = {},
     onOpenCalls: () -> Unit = {},
     onOpenUpdates: () -> Unit = {},
+    onOpenTools: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
@@ -133,7 +134,7 @@ fun ChatListScreen(
             ) { Icon(Icons.Outlined.MapsUgc, contentDescription = "New chat", modifier = Modifier.size(24.dp)) }
         }
         // Bottom nav (.mobile-bottom-nav).
-        HomeBottomNav(selected = "chats", onChats = {}, onCalls = onOpenCalls, onUpdates = onOpenUpdates, onTools = { onShowWebTab("business") })
+        HomeBottomNav(selected = "chats", onChats = {}, onCalls = onOpenCalls, onUpdates = onOpenUpdates, onTools = onOpenTools)
     }
 }
 
