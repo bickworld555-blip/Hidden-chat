@@ -31,8 +31,21 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import io.github.bickworld555.hiddenchat.ui.theme.bubbleInkColor
 import io.github.bickworld555.hiddenchat.ui.theme.bubbleMetaColor
+import io.github.bickworld555.hiddenchat.ui.theme.chatBgColor
+import io.github.bickworld555.hiddenchat.ui.theme.composerFieldColor
 import io.github.bickworld555.hiddenchat.ui.theme.incomingBubbleColor
 import io.github.bickworld555.hiddenchat.ui.theme.outgoingBubbleColor
+import io.github.bickworld555.hiddenchat.ui.theme.waGreen
+import io.github.bickworld555.hiddenchat.ui.theme.waPanel
+import io.github.bickworld555.hiddenchat.ui.theme.waSub
+import io.github.bickworld555.hiddenchat.ui.theme.waText
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
@@ -45,7 +58,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -194,7 +207,7 @@ fun ConversationScreen(
     // Phase 5 view-once: the decrypted bytes of a just-opened view-once photo, shown full-screen until dismissed.
     var viewOnceImage by remember { mutableStateOf<ByteArray?>(null) }
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = chatBgColor(),
         topBar = {
             // Item 4 multi-select: while messages are selected, the top bar becomes a selection bar (count + bulk
             // Forward / Delete-for-everyone), like WhatsApp; otherwise the normal chat header.
@@ -227,12 +240,13 @@ fun ConversationScreen(
             } else {
                 TopAppBar(
                     title = {
-                        Column {
-                            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        // Web mobile .conversation-person: name 17px/500, status 12px muted, gap 1.
+                        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(1.dp)) {
+                            Text(title, color = waText(), fontWeight = FontWeight.Medium, fontSize = 17.sp, maxLines = 1)
                             // The typing line wins; otherwise, if a disappearing timer is on, show it under the name.
                             when {
-                                typingLabel.isNotEmpty() -> Text(typingLabel, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1)
-                                disappearSeconds > 0 -> Text("⏱ Disappearing: ${disappearLabel(disappearSeconds)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                                typingLabel.isNotEmpty() -> Text(typingLabel, color = waGreen(), fontSize = 12.sp, maxLines = 1)
+                                disappearSeconds > 0 -> Text("⏱ Disappearing: ${disappearLabel(disappearSeconds)}", color = waSub(), fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     },
@@ -300,14 +314,14 @@ fun ConversationScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        containerColor = waPanel(),
+                        titleContentColor = waText(),
                     ),
                 )
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.fillMaxWidth().background(chatBgColor())) {
                 // Item 4 edit: the "Editing" banner while editing a message, with a cancel.
                 val editing = editingMessage
                 if (editing != null) {
@@ -358,44 +372,61 @@ fun ConversationScreen(
                         }
                     }
                 }
+                // Web mobile composer: a rounded pill (.composer) holding the attach menu, the input and the emoji
+                // toggle, next to a circular accent send button (.composer-fab).
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
-                    // Stage 3: the attach menu (camera/photo/gif/audio/location/contact) + the sticker picker. Hidden while editing.
-                    if (editingMessage == null) {
-                        Box {
-                            Box(
-                                modifier = Modifier.clickable { attachMenuOpen = true }.padding(12.dp),
-                                contentAlignment = Alignment.Center,
-                            ) { Text("📎", fontSize = 20.sp) }
-                            DropdownMenu(expanded = attachMenuOpen, onDismissRequest = { attachMenuOpen = false }) {
-                                DropdownMenuItem(text = { Text("📷  Camera") }, onClick = { attachMenuOpen = false; onAttachment("camera") })
-                                DropdownMenuItem(text = { Text("🖼️  Photo") }, onClick = { attachMenuOpen = false; onAttachment("photo") })
-                                DropdownMenuItem(text = { Text("👁️  Photo · view once") }, onClick = { attachMenuOpen = false; onAttachment("viewonce") })
-                                DropdownMenuItem(text = { Text("🎞️  GIF") }, onClick = { attachMenuOpen = false; onAttachment("gif") })
-                                DropdownMenuItem(text = { Text("🎵  Audio") }, onClick = { attachMenuOpen = false; onAttachment("audio") })
-                                DropdownMenuItem(text = { Text("📍  Location") }, onClick = { attachMenuOpen = false; onAttachment("location") })
-                                DropdownMenuItem(text = { Text("👤  Contact") }, onClick = { attachMenuOpen = false; onAttachment("contact") })
+                    Row(
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+                            .background(composerFieldColor()).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Stage 3: the attach menu (camera/photo/gif/audio/location/contact). Hidden while editing.
+                        if (editingMessage == null) {
+                            Box {
+                                Box(
+                                    modifier = Modifier.size(40.dp).clip(CircleShape).clickable { attachMenuOpen = true },
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.Outlined.AttachFile, contentDescription = "Attach", tint = waSub(), modifier = Modifier.size(22.dp)) }
+                                DropdownMenu(expanded = attachMenuOpen, onDismissRequest = { attachMenuOpen = false }) {
+                                    DropdownMenuItem(text = { Text("📷  Camera") }, onClick = { attachMenuOpen = false; onAttachment("camera") })
+                                    DropdownMenuItem(text = { Text("🖼️  Photo") }, onClick = { attachMenuOpen = false; onAttachment("photo") })
+                                    DropdownMenuItem(text = { Text("👁️  Photo · view once") }, onClick = { attachMenuOpen = false; onAttachment("viewonce") })
+                                    DropdownMenuItem(text = { Text("🎞️  GIF") }, onClick = { attachMenuOpen = false; onAttachment("gif") })
+                                    DropdownMenuItem(text = { Text("🎵  Audio") }, onClick = { attachMenuOpen = false; onAttachment("audio") })
+                                    DropdownMenuItem(text = { Text("📍  Location") }, onClick = { attachMenuOpen = false; onAttachment("location") })
+                                    DropdownMenuItem(text = { Text("👤  Contact") }, onClick = { attachMenuOpen = false; onAttachment("contact") })
+                                }
                             }
                         }
-                        IconButton(onClick = { stickersOpen = !stickersOpen }) {
-                            Text("😀", fontSize = 20.sp)
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+                            if (draft.isEmpty()) Text("Message", color = waSub(), fontSize = 15.sp)
+                            BasicTextField(
+                                value = draft,
+                                // Each edit announces "typing…" to the peer (onDraft → the native-owned socket), item 4.
+                                onValueChange = { draft = it; onDraft(it) },
+                                textStyle = TextStyle(color = waText(), fontSize = 15.sp),
+                                cursorBrush = SolidColor(waGreen()),
+                                maxLines = 4,
+                                keyboardActions = KeyboardActions(onSend = {}),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (editingMessage == null) {
+                            Box(
+                                modifier = Modifier.size(40.dp).clip(CircleShape).clickable { stickersOpen = !stickersOpen },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Outlined.Mood, contentDescription = "Emoji", tint = waSub(), modifier = Modifier.size(22.dp)) }
                         }
                     }
-                    OutlinedTextField(
-                        value = draft,
-                        // Each edit announces "typing…" to the peer (onDraft → the native-owned socket), item 4.
-                        onValueChange = { draft = it; onDraft(it) },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("Message") },
-                        maxLines = 4,
-                        keyboardActions = KeyboardActions(onSend = {}),
-                    )
                     // Tap sends (or saves an edit); long-press schedules the drafted text for later (Phase 5). The edit
                     // flow has no scheduling.
                     Box(
-                        modifier = Modifier
+                        modifier = Modifier.size(48.dp).clip(CircleShape)
+                            .background(waGreen().copy(alpha = if (draft.isNotBlank()) 1f else 0.55f))
                             .combinedClickable(
                                 enabled = draft.isNotBlank(),
                                 onClick = {
@@ -413,16 +444,9 @@ fun ConversationScreen(
                                         draft = ""; onDraft(""); replyingTo = null
                                     }
                                 },
-                            )
-                            .padding(12.dp),
+                            ),
                         contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "➤",
-                            color = if (draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 20.sp,
-                        )
-                    }
+                    ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(22.dp)) }
                 }
             }
         },
@@ -1194,15 +1218,16 @@ private fun MessageBubble(
                 Column(
                     modifier = Modifier
                         .widthIn(max = 300.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        // Web .message-bubble: our own = soft light-blue, the other person's = white; dark ink on both.
+                        // Web mobile .message-bubble: radius 8 with the tail corner squared toward the sender (outgoing =
+                        // top-right, incoming = top-left); our own = --wa-out, the other person's = --wa-in.
+                        .clip(RoundedCornerShape(topStart = if (mine) 8.dp else 0.dp, topEnd = if (mine) 0.dp else 8.dp, bottomEnd = 8.dp, bottomStart = 8.dp))
                         .background(if (mine) io.github.bickworld555.hiddenchat.ui.theme.outgoingBubbleColor() else io.github.bickworld555.hiddenchat.ui.theme.incomingBubbleColor())
                         // Tap toggles selection while selecting; otherwise long-press opens the reaction + reply menu (item 4).
                         .combinedClickable(
                             onClick = { if (selectionActive) onToggleSelect() },
                             onLongClick = { if (selectionActive) onToggleSelect() else menuOpen = true },
                         )
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(start = 9.dp, end = 9.dp, top = 6.dp, bottom = 4.dp),
                 ) {
                     // Item 4 forwarding: the "Forwarded" label above the content.
                     if (message.forwarded) {

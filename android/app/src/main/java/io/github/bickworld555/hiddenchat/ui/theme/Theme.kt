@@ -37,12 +37,15 @@ private val LightColors = lightColorScheme(
     secondary = Color(0xFF1A73E8),
 )
 
-// Web message-bubble colors (src/styles.css .message-bubble): a soft light-blue-grey for our own messages and white for
-// the other person's, with dark ink — not a bold filled bubble. Exposed as helpers so the conversation matches the web.
-@Composable fun outgoingBubbleColor(): Color = if (isSystemInDarkTheme()) Color(0xFF313944) else Color(0xFFDEE6F1)
-@Composable fun incomingBubbleColor(): Color = if (isSystemInDarkTheme()) Color(0xFF262D35) else Color(0xFFFFFFFF)
-@Composable fun bubbleInkColor(): Color = if (isSystemInDarkTheme()) Color(0xFFE3E6EB) else Color(0xFF2B3440)
-@Composable fun bubbleMetaColor(): Color = if (isSystemInDarkTheme()) Color(0xFF9BA1A9) else Color(0xFF7C8690)
+// Web MOBILE message-bubble tokens (src/styles.css .app-shell.is-mobile .message-bubble): outgoing --wa-out, incoming
+// --wa-in, text --wa-text, meta/ticks --wa-sub — exactly as the WebView renders them on a phone.
+@Composable fun outgoingBubbleColor(): Color = if (isSystemInDarkTheme()) Color(0xFF1B56A8) else Color(0xFFD2E5FF) // --wa-out
+@Composable fun incomingBubbleColor(): Color = if (isSystemInDarkTheme()) Color(0xFF17243A) else Color(0xFFFFFFFF) // --wa-in
+@Composable fun bubbleInkColor(): Color = if (isSystemInDarkTheme()) Color(0xFFE6EDF7) else Color(0xFF0F1B2D) // --wa-text
+@Composable fun bubbleMetaColor(): Color = if (isSystemInDarkTheme()) Color(0xFF8FA3BF) else Color(0xFF5D6F86) // --wa-sub
+// The conversation scroll + composer background (--wa-chat-bg) and the mobile header (--wa-panel).
+@Composable fun chatBgColor(): Color = if (isSystemInDarkTheme()) Color(0xFF0A1220) else Color(0xFFE8EFF8) // --wa-chat-bg
+@Composable fun composerFieldColor(): Color = if (isSystemInDarkTheme()) Color(0xFF222931) else Color(0xFFFAFBFC) // .composer bg
 
 // Exact web design tokens (src/styles.css :root / .dark-theme) so the native chat list mirrors the WebView same-to-same:
 // --wa-bg (page), --wa-panel (search / row-active), --wa-text (name ink), --wa-sub (preview/time/muted), --wa-line
