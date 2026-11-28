@@ -13,17 +13,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import io.github.bickworld555.hiddenchat.ui.theme.waBg
+import io.github.bickworld555.hiddenchat.ui.theme.waDanger
+import io.github.bickworld555.hiddenchat.ui.theme.waGreen
+import io.github.bickworld555.hiddenchat.ui.theme.waSub
+import io.github.bickworld555.hiddenchat.ui.theme.waText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,35 +89,20 @@ fun ProfileScreen(
 
     val displayName = info?.name?.takeIf { it.isNotBlank() } ?: "Your account"
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text("Profile", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Text("←", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
-        },
-    ) { padding ->
+    Column(modifier = Modifier.fillMaxSize().background(waBg())) {
+        InfoHeader("Profile", onBack)
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp, vertical = 28.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
         ) {
             ProfileAvatar(displayName, info?.avatar, onClick = onPickPhoto)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = onPickPhoto) { Text("Change photo", fontSize = 13.sp) }
+                TextButton(onClick = onPickPhoto) { Text("Change photo", color = waGreen(), fontSize = 13.sp) }
                 if (!info?.avatar.isNullOrBlank()) {
                     TextButton(onClick = onRemovePhoto) {
-                        Text("Remove", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        Text("Remove", color = waDanger(), fontSize = 13.sp)
                     }
                 }
             }
@@ -147,34 +140,34 @@ fun ProfileScreen(
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(displayName, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
+                    Text(displayName, color = waText(), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
                     IconButton(onClick = { nameDraft = info?.name ?: ""; error = ""; editingName = true }) {
-                        Text("✎", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp)
+                        Text("✎", color = waGreen(), fontSize = 18.sp)
                     }
                 }
             }
 
             info?.username?.takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(4.dp))
-                Text("@$it", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                Text("@$it", color = waSub(), fontSize = 15.sp)
             }
             val number = info?.number?.takeIf { it.isNotBlank() }
             if (number != null) {
                 Spacer(Modifier.height(10.dp))
-                Text(formatAccountNumber(number), color = MaterialTheme.colorScheme.onBackground, fontSize = 17.sp)
-                Text("Account ID", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text(formatAccountNumber(number), color = waText(), fontSize = 17.sp)
+                Text("Account ID", color = waSub(), fontSize = 12.sp)
             } else if (accountId.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Text(accountId, color = MaterialTheme.colorScheme.onBackground, fontSize = 15.sp)
-                Text("Account", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text(accountId, color = waText(), fontSize = 15.sp)
+                Text("Account", color = waSub(), fontSize = 12.sp)
             }
             info?.deviceName?.takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(10.dp))
-                Text("This device: $it", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Text("This device: $it", color = waSub(), fontSize = 13.sp)
             }
             if (error.isNotEmpty() && !editingName) {
                 Spacer(Modifier.height(12.dp))
-                Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(error, color = waDanger(), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             if (loading) {
                 Spacer(Modifier.height(20.dp))
@@ -190,19 +183,30 @@ private fun ProfileAvatar(name: String, avatar: String?, onClick: () -> Unit) {
     val context = LocalContext.current
     val url = remember(avatar) { NativeImage.url(context, avatar) }
     val initials = name.trim().split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase()
-    Box(
-        modifier = Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(initials.ifEmpty { "?" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 30.sp)
-        if (url != null) {
-            coil.compose.AsyncImage(
-                model = url,
-                imageLoader = NativeImage.loader(context),
-                contentDescription = null,
-                modifier = Modifier.size(96.dp).clip(CircleShape),
-                contentScale = ContentScale.Crop,
-            )
+    Box(contentAlignment = Alignment.BottomEnd) {
+        Box(
+            modifier = Modifier.size(96.dp).clip(CircleShape).background(waGreen()).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(initials.ifEmpty { "?" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 30.sp)
+            if (url != null) {
+                coil.compose.AsyncImage(
+                    model = url,
+                    imageLoader = NativeImage.loader(context),
+                    contentDescription = null,
+                    modifier = Modifier.size(96.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
+        // The web .profile-photo-edit badge: a small accent circle with a camera, bottom-right.
+        Box(
+            modifier = Modifier.size(30.dp).clip(CircleShape).background(waBg()).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(modifier = Modifier.size(26.dp).clip(CircleShape).background(waGreen()), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.PhotoCamera, contentDescription = "Change photo", tint = Color.White, modifier = Modifier.size(15.dp))
+            }
         }
     }
 }

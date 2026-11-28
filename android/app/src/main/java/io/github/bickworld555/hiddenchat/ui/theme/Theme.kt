@@ -46,6 +46,7 @@ private val LightColors = lightColorScheme(
 // The conversation scroll + composer background (--wa-chat-bg) and the mobile header (--wa-panel).
 @Composable fun chatBgColor(): Color = if (isSystemInDarkTheme()) Color(0xFF0A1220) else Color(0xFFE8EFF8) // --wa-chat-bg
 @Composable fun composerFieldColor(): Color = if (isSystemInDarkTheme()) Color(0xFF222931) else Color(0xFFFAFBFC) // .composer bg
+@Composable fun waDanger(): Color = if (isSystemInDarkTheme()) Color(0xFFF15C6D) else Color(0xFFEA0038) // .wa-info-row.danger
 
 // Exact web design tokens (src/styles.css :root / .dark-theme) so the native chat list mirrors the WebView same-to-same:
 // --wa-bg (page), --wa-panel (search / row-active), --wa-text (name ink), --wa-sub (preview/time/muted), --wa-line
