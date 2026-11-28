@@ -114,6 +114,13 @@
     <string name="broadcast_sent">Sent to %1$d</string>
     <string name="broadcast_members_count">%1$d recipients</string>
 
+    <!-- Disappearing messages (W7) -->
+    <string name="disappear_off">Off</string>
+    <string name="disappear_24h">24 hours</string>
+    <string name="disappear_7d">7 days</string>
+    <string name="disappear_90d">90 days</string>
+    <string name="disappear_header">⏱ Disappearing: %1$s</string>
+
     <!-- Theme dialog -->
     <string name="theme_dialog_title">Theme</string>
     <string name="theme_system">System default</string>

@@ -101,6 +101,12 @@ object NativeGroupSend {
         val inner = linkedMapOf<String, Any?>("c" to text)
         if (!replyToId.isNullOrEmpty()) inner["r"] = replyToId          // item 4 replies: same inner `r` the web uses
         if (forwarded) inner["fw"] = 1                                   // item 4 forwarding: same `fw` flag the web uses
+        // W7 group disappearing: when this group has a (standard 24h/7d/90d) timer set on this device, carry `ex` seconds
+        // INSIDE the encrypted inner — exactly like a 1:1 message (NativeSend). Every recipient (native via
+        // NativeDelivery, the web via inner.ex) then expires this message, so it disappears for the whole group with no
+        // server or protocol change (the timer rides with the message, not through a server-shared group setting).
+        val disappear = NativeDisappear.clean(ctx.store.disappearSeconds(chatId))
+        if (disappear > 0) inner["ex"] = disappear
         val (envelope, keyId) = seal(ctx, inner) ?: return false
         val messageId = UUID.randomUUID().toString()
         if (!post(ctx, messageId, envelope, keyId)) return false
@@ -110,6 +116,7 @@ object NativeGroupSend {
             ctx.store.raiseStatusById(messageId, "sent")
             if (!replyToId.isNullOrEmpty()) ctx.store.setReplyTo(chatId, messageId, replyToId)
             if (forwarded) ctx.store.setForwarded(messageId)
+            if (disappear > 0) ctx.store.setExpiry(messageId, ts + disappear * 1000) // our own copy expires too
         } catch (ignored: Throwable) { /* echo only */ }
         return true
     }
@@ -129,6 +136,9 @@ object NativeGroupSend {
         if (!thumb.isNullOrEmpty()) inner["th"] = thumb
         inner["c"] = content
         if (!replyToId.isNullOrEmpty()) inner["r"] = replyToId
+        // W7 group disappearing: a media message in a group with a timer disappears too (same `ex` as text/1:1).
+        val disappear = NativeDisappear.clean(ctx.store.disappearSeconds(chatId))
+        if (disappear > 0) inner["ex"] = disappear
         val (envelope, keyId) = seal(ctx, inner) ?: return false
         val messageId = UUID.randomUUID().toString()
         if (!post(ctx, messageId, envelope, keyId)) return false
@@ -138,6 +148,7 @@ object NativeGroupSend {
             ctx.store.setMedia(messageId, mediaKind, thumb ?: "", durationSec, content)
             ctx.store.raiseStatusById(messageId, "sent")
             if (!replyToId.isNullOrEmpty()) ctx.store.setReplyTo(chatId, messageId, replyToId)
+            if (disappear > 0) ctx.store.setExpiry(messageId, ts + disappear * 1000)
         } catch (ignored: Throwable) { /* echo only */ }
         return true
     }

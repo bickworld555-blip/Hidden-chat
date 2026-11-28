@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import io.github.bickworld555.hiddenchat.ui.theme.bubbleInkColor
+import androidx.compose.ui.res.stringResource
+import io.github.bickworld555.hiddenchat.R
 import io.github.bickworld555.hiddenchat.ui.theme.bubbleMetaColor
 import io.github.bickworld555.hiddenchat.ui.theme.chatBgColor
 import io.github.bickworld555.hiddenchat.ui.theme.chatWallpaperColor
@@ -271,7 +273,7 @@ fun ConversationScreen(
                             // The typing line wins; otherwise, if a disappearing timer is on, show it under the name.
                             when {
                                 typingLabel.isNotEmpty() -> Text(typingLabel, color = waGreen(), fontSize = 12.sp, maxLines = 1)
-                                disappearSeconds > 0 -> Text("⏱ Disappearing: ${disappearLabel(disappearSeconds)}", color = waSub(), fontSize = 12.sp, maxLines = 1)
+                                disappearSeconds > 0 -> Text(stringResource(R.string.disappear_header, stringResource(disappearLabelRes(disappearSeconds))), color = waSub(), fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     },
@@ -296,7 +298,8 @@ fun ConversationScreen(
                             Text("⏱", color = if (disappearSeconds > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontSize = 18.sp)
                         }
                         DropdownMenu(expanded = timerMenu, onDismissRequest = { timerMenu = false }) {
-                            for ((seconds, label) in DISAPPEAR_CHOICES) {
+                            for ((seconds, labelRes) in DISAPPEAR_CHOICES) {
+                                val label = stringResource(labelRes)
                                 DropdownMenuItem(
                                     text = { Text(if (seconds == disappearSeconds) "✓ $label" else label) },
                                     onClick = { onSetDisappear(seconds); timerMenu = false },
@@ -1194,11 +1197,16 @@ private fun LinkPreviewCard(preview: LinkPreviewData, mine: Boolean) {
 // The reactions the long-press menu offers (WhatsApp's default set).
 private val REACTION_EMOJIS = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
-// Item 4 disappearing: the timer choices the ⏱ menu offers (seconds → label); the server accepts only these.
-private val DISAPPEAR_CHOICES = listOf(0L to "Off", 86400L to "24 hours", 604800L to "7 days", 7776000L to "90 days")
-private fun disappearLabel(seconds: Long): String = when (seconds) {
-    86400L -> "24h"; 604800L -> "7d"; 7776000L -> "90d"; else -> "Off"
-}
+// Item 4 + W7 disappearing: the timer choices the ⏱ menu offers (seconds → label resource); the server accepts only
+// these. Labels are string resources so they localise (en / bn / hi). Shared by 1:1 and group chats.
+private val DISAPPEAR_CHOICES = listOf(
+    0L to R.string.disappear_off,
+    86400L to R.string.disappear_24h,
+    604800L to R.string.disappear_7d,
+    7776000L to R.string.disappear_90d,
+)
+private fun disappearLabelRes(seconds: Long): Int =
+    DISAPPEAR_CHOICES.firstOrNull { it.first == seconds }?.second ?: R.string.disappear_off
 
 /** Phase 5 view-once: the "① …" bubble for a one-time photo. Tapping a received one consumes it; the sender's own
  *  copy and an already-opened one are inert. */

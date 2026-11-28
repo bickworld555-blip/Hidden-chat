@@ -785,18 +785,22 @@ class NativeUiActivity : FragmentActivity() {
                                     } catch (ignored: Throwable) { /* best-effort */ }
                                 }, "native-delete-many").start()
                             },
-                            // Item 4 disappearing: set this chat's timer — record it and tell the peer (chat:disappearing).
+                            // Item 4 + W7 disappearing: set this chat's timer. A DIRECT chat tells the peer over
+                            // chat:disappearing (the server shares the per-contact timer). A GROUP has no server-shared
+                            // timer (chat:disappearing is direct-only, and the backend stays untouched), so it is recorded
+                            // locally on this device: from here on, this device's group sends carry `ex` inside the
+                            // envelope (NativeGroupSend), so each message disappears for the whole group (native + web
+                            // honour `ex`) with no server/protocol change — the timer rides with the message.
                             disappearSeconds = disappear,
                             onSetDisappear = { seconds ->
-                                if (!isGroup) {
-                                    disappear = seconds
-                                    Thread({
-                                        try {
-                                            store?.setDisappearSeconds(current.id, seconds)
-                                            NativeForegroundSocket.sendRawFrame(org.json.JSONObject().put("type", "chat:disappearing").put("peerId", current.id).put("seconds", seconds).toString())
-                                        } catch (ignored: Throwable) { /* best-effort */ }
-                                    }, "native-disappear").start()
-                                }
+                                disappear = seconds
+                                val groupChat = isGroup
+                                Thread({
+                                    try {
+                                        store?.setDisappearSeconds(current.id, seconds)
+                                        if (!groupChat) NativeForegroundSocket.sendRawFrame(org.json.JSONObject().put("type", "chat:disappearing").put("peerId", current.id).put("seconds", seconds).toString())
+                                    } catch (ignored: Throwable) { /* best-effort */ }
+                                }, "native-disappear").start()
                             },
                             // Phase 4 calls: voice/video for a direct chat. When hm_native_calls is on this places a FULLY
                             // native call (native ring/signaling/screen, no WebView); otherwise it falls back to asking the

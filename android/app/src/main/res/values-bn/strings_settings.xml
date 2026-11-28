@@ -104,6 +104,12 @@
     <string name="broadcast_sent">%1$d জনকে পাঠানো হয়েছে</string>
     <string name="broadcast_members_count">%1$d জন প্রাপক</string>
 
+    <string name="disappear_off">বন্ধ</string>
+    <string name="disappear_24h">২৪ ঘণ্টা</string>
+    <string name="disappear_7d">৭ দিন</string>
+    <string name="disappear_90d">৯০ দিন</string>
+    <string name="disappear_header">⏱ অদৃশ্য: %1$s</string>
+
     <string name="theme_dialog_title">থিম</string>
     <string name="theme_system">সিস্টেম ডিফল্ট</string>
     <string name="theme_light">হালকা</string>
