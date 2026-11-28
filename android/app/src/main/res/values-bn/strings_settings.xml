@@ -91,6 +91,19 @@
     <string name="scheduled_empty">কোনো শিডিউল করা মেসেজ নেই। শিডিউল করতে চ্যাটে Send চেপে ধরুন।</string>
     <string name="scheduled_sealed">🔒 মেসেজ</string>
 
+    <string name="broadcast_menu">ব্রডকাস্ট তালিকা</string>
+    <string name="broadcast_title">ব্রডকাস্ট তালিকা</string>
+    <string name="broadcast_new">নতুন ব্রডকাস্ট তালিকা</string>
+    <string name="broadcast_edit">ব্রডকাস্ট তালিকা সম্পাদনা</string>
+    <string name="broadcast_name_hint">তালিকার নাম</string>
+    <string name="broadcast_save">সংরক্ষণ</string>
+    <string name="broadcast_compose_hint">ব্রডকাস্ট বার্তা</string>
+    <string name="broadcast_note">প্রাপকরা আপনার বার্তা সাধারণ চ্যাট হিসেবে পাবেন। শুধু যারা আপনাকে কন্টাক্ট হিসেবে সেভ করেছে তারাই পাবে।</string>
+    <string name="broadcast_not_saved">আপনাকে সেভ করেনি</string>
+    <string name="broadcast_empty">এখনও কোনো ব্রডকাস্ট তালিকা নেই। একসাথে একাধিক কন্টাক্টকে বার্তা পাঠাতে একটি তৈরি করুন।</string>
+    <string name="broadcast_sent">%1$d জনকে পাঠানো হয়েছে</string>
+    <string name="broadcast_members_count">%1$d জন প্রাপক</string>
+
     <string name="theme_dialog_title">থিম</string>
     <string name="theme_system">সিস্টেম ডিফল্ট</string>
     <string name="theme_light">হালকা</string>

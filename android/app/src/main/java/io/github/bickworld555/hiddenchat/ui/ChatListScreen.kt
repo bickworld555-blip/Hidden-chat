@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +79,7 @@ fun ChatListScreen(
     onOpenChat: (ChatRowData) -> Unit = {},
     onNewChat: () -> Unit = {},
     onNewGroup: () -> Unit = {},
+    onOpenBroadcasts: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onShowWebTab: (String) -> Unit = {},
     onOpenCalls: () -> Unit = {},
@@ -110,6 +112,7 @@ fun ChatListScreen(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("New group") }, onClick = { menuOpen = false; onNewGroup() })
+                    DropdownMenuItem(text = { Text(stringResource(io.github.bickworld555.hiddenchat.R.string.broadcast_menu)) }, onClick = { menuOpen = false; onOpenBroadcasts() })
                     DropdownMenuItem(text = { Text("Settings") }, onClick = { menuOpen = false; onOpenSettings() })
                 }
             }

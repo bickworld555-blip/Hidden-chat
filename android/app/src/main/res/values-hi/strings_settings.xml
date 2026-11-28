@@ -91,6 +91,19 @@
     <string name="scheduled_empty">कोई शेड्यूल संदेश नहीं। शेड्यूल करने के लिए चैट में Send दबाकर रखें।</string>
     <string name="scheduled_sealed">🔒 संदेश</string>
 
+    <string name="broadcast_menu">ब्रॉडकास्ट सूचियाँ</string>
+    <string name="broadcast_title">ब्रॉडकास्ट सूचियाँ</string>
+    <string name="broadcast_new">नई ब्रॉडकास्ट सूची</string>
+    <string name="broadcast_edit">ब्रॉडकास्ट सूची संपादित करें</string>
+    <string name="broadcast_name_hint">सूची का नाम</string>
+    <string name="broadcast_save">सहेजें</string>
+    <string name="broadcast_compose_hint">ब्रॉडकास्ट संदेश</string>
+    <string name="broadcast_note">प्राप्तकर्ताओं को आपका संदेश सामान्य चैट के रूप में मिलता है। केवल वे लोग पाते हैं जिन्होंने आपको कॉन्टैक्ट के रूप में सहेजा है।</string>
+    <string name="broadcast_not_saved">आपको सहेजा नहीं</string>
+    <string name="broadcast_empty">अभी कोई ब्रॉडकास्ट सूची नहीं। एक साथ कई कॉन्टैक्ट को संदेश भेजने के लिए एक बनाएँ।</string>
+    <string name="broadcast_sent">%1$d को भेजा गया</string>
+    <string name="broadcast_members_count">%1$d प्राप्तकर्ता</string>
+
     <string name="theme_dialog_title">थीम</string>
     <string name="theme_system">सिस्टम डिफ़ॉल्ट</string>
     <string name="theme_light">हल्का</string>

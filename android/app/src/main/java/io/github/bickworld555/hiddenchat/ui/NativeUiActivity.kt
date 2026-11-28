@@ -338,6 +338,8 @@ class NativeUiActivity : FragmentActivity() {
                 BackHandler(enabled = !locked && screen == "contacts") { screen = "account" }
                 // Starred + Scheduled are reached from the Chats settings sub-screen.
                 BackHandler(enabled = !locked && (screen == "starred" || screen == "scheduled")) { screen = "chats_settings" }
+                // Broadcast lists are reached from the chat-list ⋮ menu (BroadcastScreen handles its own inner back first).
+                BackHandler(enabled = !locked && screen == "broadcasts") { screen = "chats" }
                 BackHandler(enabled = !locked && screen == "settings") { screen = "chats" }
 
                 val current = openChat
@@ -465,6 +467,9 @@ class NativeUiActivity : FragmentActivity() {
                         },
                         onBack = { screen = "settings" },
                     )
+                    // W6 broadcast lists: native management + fan-out, reached from the chat-list ⋮ menu. The member
+                    // picker uses the mirrored native contacts; sending reuses the proven native 1:1 send per recipient.
+                    screen == "broadcasts" -> BroadcastScreen(contacts = contacts, onBack = { screen = "chats" })
                     // Item 4 forwarding + multi-select: pick a target chat, then send each chosen message there with the
                     // forwarded flag, oldest-first (the list is already in chat order).
                     forwardingMessages.isNotEmpty() -> NewChatScreen(
@@ -586,6 +591,7 @@ class NativeUiActivity : FragmentActivity() {
                         onOpenChat = { openChat = it },
                         onNewChat = { showNewChat = true },
                         onNewGroup = { showNewGroup = true },
+                        onOpenBroadcasts = { screen = "broadcasts" },
                         onOpenSettings = { screen = "settings" },
                         onOpenCalls = { showCalls = true },
                         onOpenUpdates = { showUpdates = true },

@@ -100,6 +100,20 @@
     <string name="scheduled_empty">No scheduled messages. Press and hold Send in a chat to schedule one.</string>
     <string name="scheduled_sealed">🔒 Message</string>
 
+    <!-- Broadcast lists (W6) -->
+    <string name="broadcast_menu">Broadcast lists</string>
+    <string name="broadcast_title">Broadcast lists</string>
+    <string name="broadcast_new">New broadcast list</string>
+    <string name="broadcast_edit">Edit broadcast list</string>
+    <string name="broadcast_name_hint">List name</string>
+    <string name="broadcast_save">Save</string>
+    <string name="broadcast_compose_hint">Broadcast message</string>
+    <string name="broadcast_note">Recipients get your message as a normal chat. Only people who saved you as a contact receive it.</string>
+    <string name="broadcast_not_saved">hasn\'t saved you</string>
+    <string name="broadcast_empty">No broadcast lists yet. Create one to message several contacts at once.</string>
+    <string name="broadcast_sent">Sent to %1$d</string>
+    <string name="broadcast_members_count">%1$d recipients</string>
+
     <!-- Theme dialog -->
     <string name="theme_dialog_title">Theme</string>
     <string name="theme_system">System default</string>
