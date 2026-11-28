@@ -24,7 +24,7 @@ import { applyGroupChange, GROUP_CHANGE_EVENTS } from './groupChanges.js';
 import { cachedGroupDetails } from './groupCache.js';
 import { applyGroupCall, withRunningCall } from './groupCalls.js';
 import { notificationNames } from './notificationNames.js';
-import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakePendingUiCall, nativeTakePendingSignOut, nativeTakePendingUiTab, nativeWebTabMode, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
+import { nativeClearSession, nativeWipeE2e, nativeEnableE2e, nativeRequestStartupPermissions, nativeSetSession, nativeShell, nativeStartBackground, nativeState, nativeStopBackground, nativeTakePendingCall, nativeMoveToBackground, nativeClearShare, nativeSetCallActive, nativeClearMessageNotifications, nativeClearMissedCalls, nativeTakeMessageActions, nativeTakeCallEvents, nativeSetSystemBarsTheme, nativeOpenSecret, nativePreviewKey, nativeBackgroundFetchDone, nativeScheduleUnsent, nativeE2eActive, nativeCallsAllowed, nativeSaveChats, nativeSaveContacts, nativeSaveCallLogs, nativeSaveFavourites, nativeSaveMessages, nativeSaveMessagesBatch, nativeUiAllowed, nativeOpenUi, nativeTakePendingAuth, nativeTakePendingUiCall, nativeTakePendingSignOut, nativeTakePendingUiTab, nativeTakePendingFavourite, nativeWebTabMode, nativeTakeInbox, nativeWebViewSocketReleased, nativeRelaySend, nativeSocketOwnerActive, onNative } from './native.js';
 import { setNativeCallsEnabled } from './nativeRtc.js';
 import { nativeMediaKind } from './nativeMediaKind.js';
 
@@ -306,6 +306,42 @@ export default function App() {
     }, 500);
     return () => clearTimeout(timer);
   }, [chats, knownPeople]);
+  // Calls tab: mirror the call log + favourites into the native store so the native Calls screen renders the same
+  // content as the web CallsView. The engine owns this state (callLogs + favouriteChatIds); this pushes a lightweight
+  // projection (names resolved as this user saved them, src/contactNames.js). Native shell only.
+  const callLogsForNative = useChatStore((state) => state.callLogs);
+  const favouriteChatIdsForNative = useChatStore((state) => state.favouriteChatIds);
+  useEffect(() => {
+    if (!nativeShell()) return undefined;
+    const timer = setTimeout(() => {
+      const state = useChatStore.getState();
+      const chatById = new Map((state.chats || []).map((chat) => [chat.id, chat]));
+      const logs = (state.callLogs || []).slice(0, 200).map((entry) => {
+        const chat = chatById.get(entry.peerId);
+        const group = Boolean(entry.groupId || (Array.isArray(entry.participants) && entry.participants.length > 1));
+        const name = group
+          ? (entry.groupName || (entry.participants || []).slice(0, 3).map((id) => getContactDisplayName(id, state)).join(', ') || 'Group call')
+          : (chat ? String(chat.name || chat.username || entry.peerId) : getContactDisplayName(entry.peerId, state));
+        return {
+          id: String(entry.id || ''), peerId: String(entry.peerId || ''), name: String(name || ''),
+          avatar: typeof chat?.avatar === 'string' ? chat.avatar : '',
+          mode: entry.mode === 'video' ? 'video' : 'audio', direction: entry.direction === 'incoming' ? 'incoming' : 'outgoing',
+          status: String(entry.status || ''), duration: Number(entry.duration) || 0, ts: Date.parse(entry.timestamp) || Date.now(),
+          group, groupName: group ? String(entry.groupName || '') : '', participants: group ? (entry.participants || []).length : 0,
+          silenceReason: typeof entry.silenceReason === 'string' ? entry.silenceReason : '',
+        };
+      }).filter((row) => row.id && row.peerId);
+      const favIds = state.favouriteChatIds || [];
+      const favourites = favIds.map((id) => {
+        const chat = chatById.get(id);
+        if (!chat || chat.isGroup || chat.group) return null;
+        return { id: String(id), name: String(chat.name || chat.username || id), avatar: typeof chat.avatar === 'string' ? chat.avatar : '', online: !!chat.online };
+      }).filter(Boolean);
+      nativeSaveCallLogs(logs).catch(() => {});
+      nativeSaveFavourites(favourites).catch(() => {});
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [callLogsForNative, favouriteChatIdsForNative, chats]);
   // Step 5 read independence: mirror ALL loaded chats' messages into the native store — only the chats whose message
   // list changed since the last push — so the native UI reads conversations entirely from NativeStore (history +
   // outgoing included) without a per-open round-trip to the WebView. Seeds every loaded chat on first run, then
@@ -428,7 +464,12 @@ export default function App() {
         }
       } catch { /* action failed; the native UI reflects the unchanged state on its next mirror */ }
     });
-    return () => { offSend?.(); offSchedule?.(); offSignOut?.(); offContact?.(); };
+    // Calls tab: the native Calls screen asked to toggle a chat's Favourites membership; run the engine's audited
+    // toggle (the favourites projection then mirrors the new state back to the native store).
+    const offFavourite = onNative('nativeUiFavourite', ({ chatId } = {}) => {
+      if (chatId) useChatStore.getState().toggleFavouriteChat(chatId);
+    });
+    return () => { offSend?.(); offSchedule?.(); offSignOut?.(); offContact?.(); offFavourite?.(); };
   }, [sessionToken]);
   // Step 5 data seam: the native UI opened a chat — load its message window from this device's store (if the start-up
   // window did not reach it) and mirror it, so the native conversation shows messages instead of "No messages".
@@ -557,6 +598,12 @@ export default function App() {
       try {
         const tab = await nativeTakePendingUiTab();
         if (tab) { setMobileActiveTab(tab); return; }
+      } catch { /* fall through */ }
+      // Calls tab: a favourite toggle the native Calls screen asked for while the WebView was frozen (backstop to the
+      // live nativeUiFavourite handler). Apply it and keep going — this does not change navigation.
+      try {
+        const favId = await nativeTakePendingFavourite();
+        if (favId) useChatStore.getState().toggleFavouriteChat(favId);
       } catch { /* fall through */ }
       // Don't cover the WebView while a call is live or being placed — the call screen is the WebView's; bringing the
       // native UI forward would hide it (and backgrounding the WebView stalls the call). Native returns once it ends.

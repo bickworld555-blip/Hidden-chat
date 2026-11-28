@@ -134,6 +134,11 @@ export const nativeRelaySend = (frame) => invoke('nativeRelaySend', { frame: Str
 export const nativeSaveChats = (chats) => invoke('saveNativeChats', { chats: Array.isArray(chats) ? chats : [] });
 // Step 5: mirror the people the native new-chat picker shows (chats + known contacts): [{ id, name }].
 export const nativeSaveContacts = (contacts) => invoke('saveNativeContacts', { contacts: Array.isArray(contacts) ? contacts : [] });
+// Calls tab: mirror the engine's call log + favourites so the native Calls screen can show them.
+export const nativeSaveCallLogs = (logs) => invoke('saveNativeCallLogs', { logs: Array.isArray(logs) ? logs : [] });
+export const nativeSaveFavourites = (favourites) => invoke('saveNativeFavourites', { favourites: Array.isArray(favourites) ? favourites : [] });
+// Calls tab: the native Calls screen asked to toggle a chat's favourite; the web runs the audited toggle.
+export async function nativeTakePendingFavourite() { const result = await invoke('takePendingFavourite'); return (result && typeof result.chatId === 'string') ? result.chatId : ''; }
 // Step 5 data seam: mirror one chat's recent messages for the native conversation screen: [{ mine, text, time }].
 export const nativeSaveMessages = (chatId, messages) => invoke('saveNativeMessages', { chatId: String(chatId || ''), messages: Array.isArray(messages) ? messages : [] });
 // Step 5 read independence: mirror many chats' messages in one call: { [chatId]: [{ id, mine, text, time, ts }] }.

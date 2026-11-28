@@ -63,6 +63,7 @@ fun ChatListScreen(
     onNewGroup: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onShowWebTab: (String) -> Unit = {},
+    onOpenCalls: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
@@ -96,7 +97,7 @@ fun ChatListScreen(
                 // Chats is the native tab (always selected here); the others open the real WebView view on that tab,
                 // matching src/components/MobileBottomNav.jsx (ids chats / calls / updates / business[=Tools]).
                 HomeTab(selected = true, icon = "💬", label = "Chats", onClick = {})
-                HomeTab(selected = false, icon = "📞", label = "Calls", onClick = { onShowWebTab("calls") })
+                HomeTab(selected = false, icon = "📞", label = "Calls", onClick = onOpenCalls)
                 HomeTab(selected = false, icon = "◌", label = "Updates", onClick = { onShowWebTab("updates") })
                 HomeTab(selected = false, icon = "🏪", label = "Tools", onClick = { onShowWebTab("business") })
             }
@@ -134,7 +135,7 @@ fun ChatListScreen(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.HomeTab(selected: Boolean, icon: String, label: String, onClick: () -> Unit) {
+internal fun androidx.compose.foundation.layout.RowScope.HomeTab(selected: Boolean, icon: String, label: String, onClick: () -> Unit) {
     NavigationBarItem(
         selected = selected,
         onClick = onClick,

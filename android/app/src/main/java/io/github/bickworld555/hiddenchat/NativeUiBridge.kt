@@ -198,4 +198,26 @@ object NativeUiBridge {
         if (!reason.isNullOrEmpty()) data["reason"] = reason
         emitter?.emit("nativeUiContact", data)
     }
+
+    /** A favourite toggle the native Calls screen asked for but the (possibly frozen) WebView has not run yet. */
+    @Volatile
+    var pendingFavourite: String? = null
+
+    /**
+     * Calls tab: toggle a chat's Favourites membership. Favourites are an engine-owned preference (src/store.js
+     * favouriteChatIds); the native Calls screen asks the engine's audited owner to flip it, and the change mirrors back
+     * through the favourites projection. Durable (stored + emitted) so a frozen WebView never loses the toggle.
+     */
+    fun requestFavourite(chatId: String) {
+        if (chatId.isEmpty()) return
+        pendingFavourite = chatId
+        emitter?.emit("nativeUiFavourite", mapOf("chatId" to chatId))
+    }
+
+    /** The web consumes a pending favourite toggle (on becoming visible); returns it once, then clears it. */
+    fun takePendingFavourite(): String? {
+        val id = pendingFavourite
+        pendingFavourite = null
+        return id
+    }
 }

@@ -178,6 +178,14 @@ class NativeStore private constructor(private val db: SQLiteDatabase, private va
         bump()
     }
 
+    // Calls tab: the call log and the favourites list are engine-owned local state (src/store.js callLogs +
+    // favouriteChatIds, synced across the user's devices). The web app mirrors a projected JSON array here so the native
+    // Calls screen can render them; stored as owner-scoped records (wiped by clear()/adoptOwner() like the rest).
+    fun saveCallLogs(json: String) = exclusive { set(CALL_LOGS_KEY, json); bump() }
+    fun callLogsJson(): String? = exclusive { get(CALL_LOGS_KEY) }
+    fun saveFavourites(json: String) = exclusive { set(FAVOURITES_KEY, json); bump() }
+    fun favouritesJson(): String? = exclusive { get(FAVOURITES_KEY) }
+
     /** The mirrored chat list for the native UI, in saved (most-recent-first) order. */
     fun chats(): List<ChatRecord> = exclusive {
         val out = ArrayList<ChatRecord>()
@@ -604,6 +612,9 @@ class NativeStore private constructor(private val db: SQLiteDatabase, private va
         private const val KEY_NAME = "db-key"
         // The account this store's data belongs to (adoptOwner); a different owner means a fresh start.
         private const val OWNER = "owner-account"
+        // Calls tab: the mirrored call log + favourites JSON (engine-owned state projected for the native Calls screen).
+        private const val CALL_LOGS_KEY = "native:calllogs"
+        private const val FAVOURITES_KEY = "native:favourites"
 
         @Volatile
         private var instance: NativeStore? = null

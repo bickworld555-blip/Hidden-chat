@@ -85,6 +85,11 @@ class NativeUiActivity : FragmentActivity() {
                 var chats by remember { mutableStateOf(emptyList<ChatRowData>()) }
                 var contacts by remember { mutableStateOf(emptyList<ContactRowData>()) }
                 var openChat by remember { mutableStateOf<ChatRowData?>(null) }
+                // Calls tab (native): whether the native Calls screen is showing, plus the mirrored call log + favourites
+                // JSON it renders (read on the version/changes flow, like chats/contacts).
+                var showCalls by remember { mutableStateOf(false) }
+                var callLogsJson by remember { mutableStateOf<String?>(null) }
+                var favouritesJson by remember { mutableStateOf<String?>(null) }
                 var showNewChat by remember { mutableStateOf(false) }
                 // Stage 1 native groups: the group-creation picker (reached from the new-chat picker's "New group").
                 var showNewGroup by remember { mutableStateOf(false) }
@@ -183,6 +188,8 @@ class NativeUiActivity : FragmentActivity() {
                 LaunchedEffect(version) {
                     chats = withContext(Dispatchers.IO) { readChats(store) }
                     contacts = withContext(Dispatchers.IO) { readContacts(store) }
+                    callLogsJson = withContext(Dispatchers.IO) { runCatching { store?.callLogsJson() }.getOrNull() }
+                    favouritesJson = withContext(Dispatchers.IO) { runCatching { store?.favouritesJson() }.getOrNull() }
                 }
                 // Opening a chat asks the web app to load + mirror its message window (the start-up window may not have
                 // reached it), so the conversation shows messages rather than "No messages". The spinner clears when
@@ -227,6 +234,7 @@ class NativeUiActivity : FragmentActivity() {
 
                 // Android back from a sub-screen returns to the list rather than leaving the app.
                 BackHandler(enabled = openChat != null) { openChat = null }
+                BackHandler(enabled = showCalls && openChat == null) { showCalls = false }
                 BackHandler(enabled = showNewChat) { showNewChat = false }
                 BackHandler(enabled = showNewGroup) { showNewGroup = false }
                 BackHandler(enabled = showContactShare) { showContactShare = false }
@@ -332,14 +340,47 @@ class NativeUiActivity : FragmentActivity() {
                         onBack = { showNewChat = false },
                         onNewGroup = { showNewChat = false; showNewGroup = true },
                     )
+                    // Native Calls tab: a faithful native port of the web CallsView (call history + favourites + keypad).
+                    // Calls themselves still run through the native call path (requestCall); Updates/Tools stay web for now.
+                    showCalls && current == null -> CallsScreen(
+                        callLogsJson = callLogsJson,
+                        favouritesJson = favouritesJson,
+                        // The call pickers list people the way the web CallsView does — derived from the chat list
+                        // (always populated natively) merged with the mirrored contacts, groups excluded.
+                        contacts = (contacts + chats.filter { !it.id.startsWith("group:") }.map { ContactRowData(it.id, it.name, it.avatar) }).distinctBy { it.id },
+                        onCall = { peerId, video ->
+                            NativeUiBridge.requestCall(peerId, video)
+                            io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                        },
+                        onToggleFavourite = { chatId -> NativeUiBridge.requestFavourite(chatId) },
+                        onKeypadCall = { query, video, onResult ->
+                            Thread({
+                                val found = runCatching { NativeLookup.account(applicationContext, query) }.getOrNull()
+                                mainHandler.post {
+                                    if (found != null) {
+                                        NativeUiBridge.requestCall(found.id, video)
+                                        io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                                        onResult(true)
+                                    } else onResult(false)
+                                }
+                            }, "native-keypad-call").start()
+                        },
+                        onOpenSettings = { showCalls = false; screen = "settings" },
+                        onChats = { showCalls = false },
+                        onShowWebTab = { tab ->
+                            NativeUiBridge.requestShowTab(tab)
+                            io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                        },
+                    )
                     current == null -> ChatListScreen(
                         chats = chats,
                         onOpenChat = { openChat = it },
                         onNewChat = { showNewChat = true },
                         onNewGroup = { showNewGroup = true },
                         onOpenSettings = { screen = "settings" },
-                        // Calls/Updates/Tools are the web app's own views — ask the WebView to show that tab and bring it
-                        // forward (mirrors the web bottom nav without re-inventing those screens natively).
+                        onOpenCalls = { showCalls = true },
+                        // Updates/Tools are the web app's own views — ask the WebView to show that tab and bring it
+                        // forward (mirrors the web bottom nav). Calls is now the native CallsScreen (onOpenCalls).
                         onShowWebTab = { tab ->
                             NativeUiBridge.requestShowTab(tab)
                             io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)

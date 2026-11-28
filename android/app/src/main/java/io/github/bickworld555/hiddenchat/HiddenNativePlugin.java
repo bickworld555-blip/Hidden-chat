@@ -1589,6 +1589,37 @@ public class HiddenNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Calls tab: mirror the engine's call log (an array) into the native store so the native Calls screen can show it. */
+    @PluginMethod
+    public void saveNativeCallLogs(PluginCall call) {
+        io.github.bickworld555.hiddenchat.core.store.NativeStore store =
+            io.github.bickworld555.hiddenchat.core.store.NativeStore.Companion.get(getContext());
+        if (store == null) { call.resolve(); return; }
+        JSArray arr = call.getArray("logs");
+        store.saveCallLogs(arr != null ? arr.toString() : "[]");
+        call.resolve();
+    }
+
+    /** Calls tab: mirror the engine's favourites (an array of {id,name,avatar}) into the native store. */
+    @PluginMethod
+    public void saveNativeFavourites(PluginCall call) {
+        io.github.bickworld555.hiddenchat.core.store.NativeStore store =
+            io.github.bickworld555.hiddenchat.core.store.NativeStore.Companion.get(getContext());
+        if (store == null) { call.resolve(); return; }
+        JSArray arr = call.getArray("favourites");
+        store.saveFavourites(arr != null ? arr.toString() : "[]");
+        call.resolve();
+    }
+
+    /** Calls tab: the web consumes a favourite toggle the native Calls screen asked for (NativeUiBridge.requestFavourite). */
+    @PluginMethod
+    public void takePendingFavourite(PluginCall call) {
+        String id = io.github.bickworld555.hiddenchat.NativeUiBridge.INSTANCE.takePendingFavourite();
+        JSObject ret = new JSObject();
+        ret.put("chatId", id == null ? "" : id);
+        call.resolve(ret);
+    }
+
     /** Step 5 data seam: mirror one chat's recent messages into the native store for the native conversation screen. */
     @PluginMethod
     public void saveNativeMessages(PluginCall call) {
