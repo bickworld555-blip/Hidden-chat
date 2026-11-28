@@ -90,6 +90,17 @@ class NativeUiActivity : FragmentActivity() {
                 var showCalls by remember { mutableStateOf(false) }
                 var callLogsJson by remember { mutableStateOf<String?>(null) }
                 var favouritesJson by remember { mutableStateOf<String?>(null) }
+                // Updates tab (native): whether the native Updates screen is showing, plus the status feed + channels it
+                // renders (fetched from the server when the tab opens; the status content stays in the audited engine).
+                var showUpdates by remember { mutableStateOf(false) }
+                var statusFeed by remember { mutableStateOf<io.github.bickworld555.hiddenchat.NativeStatus.Feed?>(null) }
+                var channels by remember { mutableStateOf<List<io.github.bickworld555.hiddenchat.NativeStatus.Channel>>(emptyList()) }
+                LaunchedEffect(showUpdates) {
+                    if (showUpdates) {
+                        statusFeed = withContext(Dispatchers.IO) { runCatching { io.github.bickworld555.hiddenchat.NativeStatus.feed(applicationContext) }.getOrNull() }
+                        channels = withContext(Dispatchers.IO) { runCatching { io.github.bickworld555.hiddenchat.NativeStatus.channels(applicationContext) }.getOrDefault(emptyList()) }
+                    }
+                }
                 var showNewChat by remember { mutableStateOf(false) }
                 // Stage 1 native groups: the group-creation picker (reached from the new-chat picker's "New group").
                 var showNewGroup by remember { mutableStateOf(false) }
@@ -235,6 +246,7 @@ class NativeUiActivity : FragmentActivity() {
                 // Android back from a sub-screen returns to the list rather than leaving the app.
                 BackHandler(enabled = openChat != null) { openChat = null }
                 BackHandler(enabled = showCalls && openChat == null) { showCalls = false }
+                BackHandler(enabled = showUpdates && openChat == null) { showUpdates = false }
                 BackHandler(enabled = showNewChat) { showNewChat = false }
                 BackHandler(enabled = showNewGroup) { showNewGroup = false }
                 BackHandler(enabled = showContactShare) { showContactShare = false }
@@ -340,8 +352,25 @@ class NativeUiActivity : FragmentActivity() {
                         onBack = { showNewChat = false },
                         onNewGroup = { showNewChat = false; showNewGroup = true },
                     )
+                    // Native Updates tab: a faithful native port of the web UpdatesView (status feed + channels). Viewing a
+                    // story, posting a status, or opening a channel hands off to the audited engine (the status content is
+                    // E2E; onOpenWeb shows the WebView Updates tab).
+                    showUpdates && current == null -> UpdatesScreen(
+                        feed = statusFeed,
+                        channels = channels,
+                        onOpenWeb = {
+                            NativeUiBridge.requestShowTab("updates")
+                            io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                        },
+                        onChats = { showUpdates = false },
+                        onCalls = { showUpdates = false; showCalls = true },
+                        onShowWebTab = { tab ->
+                            NativeUiBridge.requestShowTab(tab)
+                            io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
+                        },
+                    )
                     // Native Calls tab: a faithful native port of the web CallsView (call history + favourites + keypad).
-                    // Calls themselves still run through the native call path (requestCall); Updates/Tools stay web for now.
+                    // Calls themselves still run through the native call path (requestCall); Updates is now native too.
                     showCalls && current == null -> CallsScreen(
                         callLogsJson = callLogsJson,
                         favouritesJson = favouritesJson,
@@ -367,6 +396,7 @@ class NativeUiActivity : FragmentActivity() {
                         },
                         onOpenSettings = { showCalls = false; screen = "settings" },
                         onChats = { showCalls = false },
+                        onOpenUpdates = { showCalls = false; showUpdates = true },
                         onShowWebTab = { tab ->
                             NativeUiBridge.requestShowTab(tab)
                             io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
@@ -379,8 +409,9 @@ class NativeUiActivity : FragmentActivity() {
                         onNewGroup = { showNewGroup = true },
                         onOpenSettings = { screen = "settings" },
                         onOpenCalls = { showCalls = true },
-                        // Updates/Tools are the web app's own views — ask the WebView to show that tab and bring it
-                        // forward (mirrors the web bottom nav). Calls is now the native CallsScreen (onOpenCalls).
+                        onOpenUpdates = { showUpdates = true },
+                        // Tools is the web app's own view — ask the WebView to show that tab and bring it forward. Calls
+                        // and Updates are now native (onOpenCalls / onOpenUpdates).
                         onShowWebTab = { tab ->
                             NativeUiBridge.requestShowTab(tab)
                             io.github.bickworld555.hiddenchat.AppActivity.bringToFront(this@NativeUiActivity)
