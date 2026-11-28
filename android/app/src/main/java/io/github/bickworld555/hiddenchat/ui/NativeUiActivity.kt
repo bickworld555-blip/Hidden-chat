@@ -336,8 +336,8 @@ class NativeUiActivity : FragmentActivity() {
                 }
                 // Contacts is reached from the Account sub-screen, so it steps back there.
                 BackHandler(enabled = !locked && screen == "contacts") { screen = "account" }
-                // Starred is reached from the Chats settings sub-screen.
-                BackHandler(enabled = !locked && screen == "starred") { screen = "chats_settings" }
+                // Starred + Scheduled are reached from the Chats settings sub-screen.
+                BackHandler(enabled = !locked && (screen == "starred" || screen == "scheduled")) { screen = "chats_settings" }
                 BackHandler(enabled = !locked && screen == "settings") { screen = "chats" }
 
                 val current = openChat
@@ -429,8 +429,13 @@ class NativeUiActivity : FragmentActivity() {
                         wallpaper = wallpaper,
                         onChangeWallpaper = { id -> wallpaper = id; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setWallpaper(applicationContext, id) },
                         onOpenStarred = { screen = "starred" },
+                        onOpenScheduled = { screen = "scheduled" },
                         onHandoff = settingsHandoff,
                         onBack = { screen = "settings" },
+                    )
+                    screen == "scheduled" -> ScheduledScreen(
+                        nameFor = { id -> resolvePeer(id).first.ifBlank { id } },
+                        onBack = { screen = "chats_settings" },
                     )
                     screen == "starred" -> StarredScreen(
                         reloadKey = 0,

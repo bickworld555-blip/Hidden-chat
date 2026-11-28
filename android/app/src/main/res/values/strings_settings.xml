@@ -94,6 +94,11 @@
     <string name="chats_starred_sub">Saved on your account, on every device</string>
     <string name="starred_title">Starred messages</string>
     <string name="starred_empty">Tap and hold any message to star it, so you can find it later.</string>
+    <string name="chats_scheduled">Scheduled messages</string>
+    <string name="chats_scheduled_sub">Messages waiting to send</string>
+    <string name="scheduled_title">Scheduled messages</string>
+    <string name="scheduled_empty">No scheduled messages. Press and hold Send in a chat to schedule one.</string>
+    <string name="scheduled_sealed">🔒 Message</string>
 
     <!-- Theme dialog -->
     <string name="theme_dialog_title">Theme</string>

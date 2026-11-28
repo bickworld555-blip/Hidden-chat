@@ -85,6 +85,11 @@
     <string name="chats_starred_sub">আপনার অ্যাকাউন্টে, প্রতিটি ডিভাইসে সংরক্ষিত</string>
     <string name="starred_title">স্টার করা মেসেজ</string>
     <string name="starred_empty">যেকোনো মেসেজ চেপে ধরে স্টার করুন, যাতে পরে সহজে খুঁজে পান।</string>
+    <string name="chats_scheduled">শিডিউল করা মেসেজ</string>
+    <string name="chats_scheduled_sub">পাঠানোর অপেক্ষায় থাকা মেসেজ</string>
+    <string name="scheduled_title">শিডিউল করা মেসেজ</string>
+    <string name="scheduled_empty">কোনো শিডিউল করা মেসেজ নেই। শিডিউল করতে চ্যাটে Send চেপে ধরুন।</string>
+    <string name="scheduled_sealed">🔒 মেসেজ</string>
 
     <string name="theme_dialog_title">থিম</string>
     <string name="theme_system">সিস্টেম ডিফল্ট</string>
