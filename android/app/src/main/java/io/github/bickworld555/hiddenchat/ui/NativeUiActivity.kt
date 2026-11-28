@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import io.github.bickworld555.hiddenchat.NativeCallManager
+import io.github.bickworld555.hiddenchat.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -180,6 +181,52 @@ class NativeUiActivity : FragmentActivity() {
                         Thread({ NativeMediaSend.sendPhoto(applicationContext, chatId, picked, viewOnce = viewOnce) }, "native-photo").start()
                     }
                 }
+                // W1–W3 chat backup / restore / export via the Storage Access Framework: the entered password (or chosen
+                // chat) is held here while the system picker returns a content Uri, then the seal/open + file I/O runs off
+                // the main thread (NativeBackup). No backend involvement — the file lives wherever the user picks.
+                var backupPassword by remember { mutableStateOf("") }
+                var restorePassword by remember { mutableStateOf("") }
+                var exportChat by remember { mutableStateOf<Pair<String, String>?>(null) }
+                val backupSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+                    val pw = backupPassword
+                    if (uri != null && pw.isNotEmpty()) Thread({
+                        val ok = runCatching {
+                            val text = io.github.bickworld555.hiddenchat.NativeBackup.seal(io.github.bickworld555.hiddenchat.NativeBackup.buildData(applicationContext), pw)
+                            val out = applicationContext.contentResolver.openOutputStream(uri) ?: return@runCatching false
+                            out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                            true
+                        }.getOrDefault(false)
+                        mainHandler.post { toast(getString(if (ok) R.string.backup_created else R.string.backup_failed)) }
+                    }, "native-backup").start()
+                }
+                val restoreOpenLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    val pw = restorePassword
+                    if (uri != null && pw.isNotEmpty()) Thread({
+                        val result = runCatching {
+                            val text = applicationContext.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                            val data = io.github.bickworld555.hiddenchat.NativeBackup.open(text, pw)
+                            io.github.bickworld555.hiddenchat.NativeBackup.restore(applicationContext, data)
+                        }
+                        mainHandler.post {
+                            result.fold(
+                                { added -> toast(getString(R.string.backup_restored, added.second)) },
+                                { toast(getString(R.string.backup_failed)) },
+                            )
+                        }
+                    }, "native-restore").start()
+                }
+                val exportSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+                    val target = exportChat
+                    if (uri != null && target != null) Thread({
+                        val ok = runCatching {
+                            val names = contacts.associate { it.id to it.name }
+                            val text = io.github.bickworld555.hiddenchat.NativeBackup.exportChatText(applicationContext, target.first, target.second) { id -> names[id] ?: target.second }
+                            applicationContext.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                            true
+                        }.getOrDefault(false)
+                        mainHandler.post { toast(getString(if (ok) R.string.backup_exported else R.string.backup_failed)) }
+                    }, "native-export").start()
+                }
                 // Phase 1 profile photo: the picked image is downscaled and uploaded (PUT /api/v1/me/avatar) off the main
                 // thread; bumping profileReload re-fetches the Profile screen so the new photo shows. No crypto.
                 var profileReload by remember { mutableStateOf(0) }
@@ -336,8 +383,9 @@ class NativeUiActivity : FragmentActivity() {
                 }
                 // Contacts is reached from the Account sub-screen, so it steps back there.
                 BackHandler(enabled = !locked && screen == "contacts") { screen = "account" }
-                // Starred + Scheduled are reached from the Chats settings sub-screen.
-                BackHandler(enabled = !locked && (screen == "starred" || screen == "scheduled")) { screen = "chats_settings" }
+                // Starred + Scheduled + Backup are reached from the Chats settings sub-screen (BackupScreen handles its
+                // own inner back first).
+                BackHandler(enabled = !locked && (screen == "starred" || screen == "scheduled" || screen == "backup")) { screen = "chats_settings" }
                 // Broadcast lists are reached from the chat-list ⋮ menu (BroadcastScreen handles its own inner back first).
                 BackHandler(enabled = !locked && screen == "broadcasts") { screen = "chats" }
                 BackHandler(enabled = !locked && screen == "settings") { screen = "chats" }
@@ -432,8 +480,23 @@ class NativeUiActivity : FragmentActivity() {
                         onChangeWallpaper = { id -> wallpaper = id; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setWallpaper(applicationContext, id) },
                         onOpenStarred = { screen = "starred" },
                         onOpenScheduled = { screen = "scheduled" },
+                        onOpenBackup = { screen = "backup" },
                         onHandoff = settingsHandoff,
                         onBack = { screen = "settings" },
+                    )
+                    screen == "backup" -> BackupScreen(
+                        chats = chats,
+                        onCreateBackup = { pw ->
+                            backupPassword = pw
+                            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                            runCatching { backupSaveLauncher.launch("hidden-messenger-backup-$date.hmbackup") }
+                        },
+                        onRestore = { pw -> restorePassword = pw; runCatching { restoreOpenLauncher.launch(arrayOf("*/*")) } },
+                        onExportChat = { id, title ->
+                            exportChat = id to title
+                            runCatching { exportSaveLauncher.launch("chat-${title.replace(Regex("[^A-Za-z0-9._-]"), "_")}.txt") }
+                        },
+                        onBack = { screen = "chats_settings" },
                     )
                     screen == "scheduled" -> ScheduledScreen(
                         nameFor = { id -> resolvePeer(id).first.ifBlank { id } },

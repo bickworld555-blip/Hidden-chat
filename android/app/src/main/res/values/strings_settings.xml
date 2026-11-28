@@ -121,6 +121,26 @@
     <string name="disappear_90d">90 days</string>
     <string name="disappear_header">⏱ Disappearing: %1$s</string>
 
+    <!-- Chat backup / restore / export (W1–W3) -->
+    <string name="backup_summary">Back up your chats to an encrypted file. Only your password can open it — Hidden Messenger can\'t, and can\'t recover it.</string>
+    <string name="backup_do">Back up now</string>
+    <string name="backup_do_sub">Make an end-to-end encrypted backup file</string>
+    <string name="backup_restore">Restore from a backup</string>
+    <string name="backup_restore_sub">Adds missing messages; nothing on this device is overwritten</string>
+    <string name="backup_restore_note">Enter the backup\'s password, then choose the .hmbackup file. Missing messages are added; nothing is overwritten.</string>
+    <string name="backup_export">Export a chat</string>
+    <string name="backup_export_sub">A readable .txt copy of one conversation</string>
+    <string name="backup_export_pick">Choose a chat to export</string>
+    <string name="backup_password">Password</string>
+    <string name="backup_confirm">Confirm password</string>
+    <string name="backup_password_note">At least 8 characters. Keep it safe — without it the backup can\'t be opened.</string>
+    <string name="backup_create">Create backup</string>
+    <string name="backup_choose_restore">Choose file &amp; restore</string>
+    <string name="backup_created">Backup created.</string>
+    <string name="backup_restored">Restored %1$d messages.</string>
+    <string name="backup_exported">Chat exported.</string>
+    <string name="backup_failed">Couldn\'t complete. Check the password and file.</string>
+
     <!-- Theme dialog -->
     <string name="theme_dialog_title">Theme</string>
     <string name="theme_system">System default</string>

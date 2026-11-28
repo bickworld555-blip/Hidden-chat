@@ -110,6 +110,25 @@
     <string name="disappear_90d">৯০ দিন</string>
     <string name="disappear_header">⏱ অদৃশ্য: %1$s</string>
 
+    <string name="backup_summary">আপনার চ্যাটগুলো একটি এনক্রিপ্টেড ফাইলে ব্যাকআপ করুন। শুধু আপনার পাসওয়ার্ড দিয়েই খোলা যাবে — Hidden Messenger পারবে না এবং পুনরুদ্ধারও করতে পারবে না।</string>
+    <string name="backup_do">এখনই ব্যাকআপ করুন</string>
+    <string name="backup_do_sub">একটি এন্ড-টু-এন্ড এনক্রিপ্টেড ব্যাকআপ ফাইল তৈরি করুন</string>
+    <string name="backup_restore">ব্যাকআপ থেকে পুনরুদ্ধার</string>
+    <string name="backup_restore_sub">অনুপস্থিত বার্তা যোগ করে; এই ডিভাইসের কিছু মুছে যায় না</string>
+    <string name="backup_restore_note">ব্যাকআপের পাসওয়ার্ড দিন, তারপর .hmbackup ফাইলটি বেছে নিন। অনুপস্থিত বার্তা যোগ হয়; কিছু ওভাররাইট হয় না।</string>
+    <string name="backup_export">চ্যাট এক্সপোর্ট করুন</string>
+    <string name="backup_export_sub">একটি কথোপকথনের পাঠযোগ্য .txt কপি</string>
+    <string name="backup_export_pick">এক্সপোর্ট করতে একটি চ্যাট বেছে নিন</string>
+    <string name="backup_password">পাসওয়ার্ড</string>
+    <string name="backup_confirm">পাসওয়ার্ড নিশ্চিত করুন</string>
+    <string name="backup_password_note">কমপক্ষে ৮ অক্ষর। এটি সংরক্ষণ করুন — এটি ছাড়া ব্যাকআপ খোলা যাবে না।</string>
+    <string name="backup_create">ব্যাকআপ তৈরি করুন</string>
+    <string name="backup_choose_restore">ফাইল বেছে পুনরুদ্ধার করুন</string>
+    <string name="backup_created">ব্যাকআপ তৈরি হয়েছে।</string>
+    <string name="backup_restored">%1$dটি বার্তা পুনরুদ্ধার হয়েছে।</string>
+    <string name="backup_exported">চ্যাট এক্সপোর্ট হয়েছে।</string>
+    <string name="backup_failed">সম্পন্ন করা যায়নি। পাসওয়ার্ড ও ফাইল যাচাই করুন।</string>
+
     <string name="theme_dialog_title">থিম</string>
     <string name="theme_system">সিস্টেম ডিফল্ট</string>
     <string name="theme_light">হালকা</string>

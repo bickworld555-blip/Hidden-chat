@@ -252,6 +252,7 @@ fun ChatsSettingsScreen(
     onChangeWallpaper: (String) -> Unit,
     onOpenStarred: () -> Unit,
     onOpenScheduled: () -> Unit,
+    onOpenBackup: () -> Unit,
     onHandoff: (String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -279,9 +280,9 @@ fun ChatsSettingsScreen(
             InfoSection(stringResource(R.string.chats_backup_section)) {
                 InfoRow(Icons.Outlined.StarBorder, stringResource(R.string.chats_starred), stringResource(R.string.chats_starred_sub), onClick = onOpenStarred)
                 InfoRow(Icons.Outlined.Schedule, stringResource(R.string.chats_scheduled), stringResource(R.string.chats_scheduled_sub), onClick = onOpenScheduled)
-                InfoRow(Icons.Outlined.Backup, stringResource(R.string.chats_backup), stringResource(R.string.chats_backup_sub), onClick = { onHandoff("tools#backup") })
-                InfoRow(Icons.Outlined.ImportExport, stringResource(R.string.chats_transfer), stringResource(R.string.chats_transfer_sub), onClick = { onHandoff("tools#backup") })
-                InfoRow(Icons.Outlined.History, stringResource(R.string.chats_history), stringResource(R.string.chats_history_sub), onClick = { onHandoff("tools#backup") })
+                InfoRow(Icons.Outlined.Backup, stringResource(R.string.chats_backup), stringResource(R.string.chats_backup_sub), onClick = onOpenBackup)
+                InfoRow(Icons.Outlined.ImportExport, stringResource(R.string.chats_transfer), stringResource(R.string.chats_transfer_sub), onClick = onOpenBackup)
+                InfoRow(Icons.Outlined.History, stringResource(R.string.chats_history), stringResource(R.string.chats_history_sub), onClick = onOpenBackup)
             }
             Spacer(Modifier.height(16.dp))
         }
