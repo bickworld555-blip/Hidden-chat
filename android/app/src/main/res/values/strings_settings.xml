@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Native-UI Settings strings (Settings › … ). English is the default locale and the source of truth; the বাংলা
+  (values-bn) and हिन्दी (values-hi) copies translate these for the App language switcher. Kept separate from the
+  Capacitor-managed strings.xml. Brand names (Hidden Messenger, Facebook, Instagram) stay in English in every locale.
+-->
+<resources>
+    <!-- Settings hub -->
+    <string name="set_title">Settings</string>
+    <string name="set_profile">Profile</string>
+    <string name="set_profile_sub">Your name, username and account ID</string>
+    <string name="set_subscription">Subscription</string>
+    <string name="set_subscription_sub">Verified badge and premium business features</string>
+    <string name="set_linked_devices">Linked devices</string>
+    <string name="set_linked_devices_sub">Use your account on a computer</string>
+    <string name="set_account">Account</string>
+    <string name="set_account_sub">App lock, password, username, delete account</string>
+    <string name="set_privacy">Privacy</string>
+    <string name="set_privacy_sub">Screen security, blocked accounts, disappearing messages</string>
+    <string name="set_lists">Lists</string>
+    <string name="set_lists_sub">Organise people and groups</string>
+    <string name="set_chats">Chats</string>
+    <string name="set_chats_sub">Theme, wallpaper, backup, chat history</string>
+    <string name="set_notifications">Notifications</string>
+    <string name="set_notifications_sub">Message, group and call tones</string>
+    <string name="set_storage">Storage and data</string>
+    <string name="set_storage_sub">Network usage, auto-download</string>
+    <string name="set_fb_ig">Facebook &amp; Instagram</string>
+    <string name="set_fb_ig_sub">Your links on your business profile</string>
+    <string name="set_accessibility">Accessibility</string>
+    <string name="set_accessibility_sub">Increase contrast, reduce motion, font size</string>
+    <string name="set_language">App language</string>
+    <string name="set_language_sub">English, বাংলা, हिन्दी</string>
+    <string name="set_help">Help</string>
+    <string name="set_help_sub">Help Centre, contact us, privacy policy</string>
+    <string name="set_feedback">Feedback</string>
+    <string name="set_feedback_sub">Report a technical issue or suggest an idea</string>
+    <string name="set_invite">Invite a contact</string>
+    <string name="set_invite_sub">Invite someone to Hidden Messenger</string>
+    <string name="set_about">About</string>
+    <string name="set_account_line">Account: %1$s</string>
+    <string name="set_sign_out">Sign out</string>
+    <string name="set_sign_out_title">Sign out?</string>
+    <string name="set_sign_out_body">You\'ll need your password to sign back in on this device. Your chats stay on your other devices.</string>
+
+    <!-- Common -->
+    <string name="common_cancel">Cancel</string>
+    <string name="common_done">Done</string>
+    <string name="common_selected">Selected</string>
+
+    <!-- Account sub-screen -->
+    <string name="acc_security">Security</string>
+    <string name="acc_app_lock">App lock</string>
+    <string name="acc_app_lock_on">Unlock with fingerprint, face, passkey or screen lock</string>
+    <string name="acc_app_lock_off">Set up a screen lock on this phone to use this</string>
+    <string name="acc_change_pw">Change password</string>
+    <string name="acc_change_pw_sub">Update the password you sign in with</string>
+    <string name="acc_section">Account</string>
+    <string name="acc_username">Username</string>
+    <string name="acc_username_sub">Change your @username</string>
+    <string name="acc_contacts">Your contacts</string>
+    <string name="acc_contacts_sub">People you can message</string>
+    <string name="acc_delete">Delete account</string>
+    <string name="acc_delete_sub">Permanently delete your account and data</string>
+
+    <!-- Privacy sub-screen -->
+    <string name="priv_on_device">On this device</string>
+    <string name="priv_hide">Hide screen contents</string>
+    <string name="priv_hide_sub">Blocks screenshots and hides the app in Recents</string>
+    <string name="priv_require_unlock">Require unlock</string>
+    <string name="priv_require_unlock_on">Ask for fingerprint, face or screen lock to open the app</string>
+    <string name="priv_require_unlock_off">Set up a screen lock on this phone to use this</string>
+    <string name="priv_account">Account privacy</string>
+    <string name="priv_blocked">Blocked accounts</string>
+    <string name="priv_blocked_sub">People you\'ve blocked</string>
+    <string name="priv_disappearing">Disappearing messages</string>
+    <string name="priv_disappearing_sub">Default timer for new chats</string>
+    <string name="priv_last_seen">Last seen, photo and about</string>
+    <string name="priv_last_seen_sub">Who can see your details</string>
+
+    <!-- Chats sub-screen -->
+    <string name="chats_display">Display</string>
+    <string name="chats_theme">Theme</string>
+    <string name="chats_default_theme">Default chat theme</string>
+    <string name="chats_default_theme_sub">Wallpaper shown behind your chats</string>
+    <string name="chats_backup_section">Backup</string>
+    <string name="chats_backup">Chat backup</string>
+    <string name="chats_backup_sub">Encrypted backup, restore and chat export</string>
+    <string name="chats_transfer">Transfer chats</string>
+    <string name="chats_transfer_sub">Move your chats to another device</string>
+    <string name="chats_history">Chat history</string>
+    <string name="chats_history_sub">Export or clear your chat history</string>
+
+    <!-- Theme dialog -->
+    <string name="theme_dialog_title">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <!-- Wallpaper dialog -->
+    <string name="wp_dialog_title">Default chat theme</string>
+    <string name="wp_doodle">Default</string>
+    <string name="wp_dots">Dots</string>
+    <string name="wp_grid">Grid</string>
+    <string name="wp_waves">Waves</string>
+    <string name="wp_plain">Plain</string>
+    <string name="wp_navy">Navy</string>
+    <string name="wp_harbour">Harbour</string>
+    <string name="wp_slate">Slate</string>
+    <string name="wp_dawn">Dawn</string>
+
+    <!-- Accessibility sub-screen -->
+    <string name="acc_increase_contrast">Increase contrast</string>
+    <string name="acc_contrast_on">Stronger text and borders</string>
+    <string name="acc_contrast_off">Standard colours</string>
+    <string name="acc_reduce_motion">Reduce motion</string>
+    <string name="acc_motion_on">Screens switch without animation</string>
+    <string name="acc_motion_off">Transitions and motion effects are on</string>
+    <string name="acc_font_size">Font size</string>
+    <string name="font_dialog_title">Font size</string>
+    <string name="font_small">Small</string>
+    <string name="font_default">Default</string>
+    <string name="font_large">Large</string>
+    <string name="font_xlarge">Extra large</string>
+
+    <!-- App language sub-screen -->
+    <string name="lang_english">English</string>
+    <string name="lang_bengali">বাংলা (Bengali)</string>
+    <string name="lang_hindi">हिन्दी (Hindi)</string>
+    <string name="lang_note">Hidden Messenger is in English for now. More languages are on the way.</string>
+</resources>

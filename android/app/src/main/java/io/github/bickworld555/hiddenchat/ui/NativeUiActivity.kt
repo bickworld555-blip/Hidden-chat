@@ -49,6 +49,17 @@ class NativeUiActivity : FragmentActivity() {
     // optimistically when the native AuthScreen hands a successful auth result to the engine, and re-read on start.
     private val signedIn = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    // App language (Settings › App language): wrap the base context in the chosen locale so the native UI's string
+    // resources (res/values-bn, values-hi) resolve to it. Default "en" keeps English. Changing the language calls
+    // recreate(), which re-runs this with the new locale. Brand strings stay English in every locale.
+    override fun attachBaseContext(newBase: android.content.Context) {
+        val lang = io.github.bickworld555.hiddenchat.ui.NativeAppSettings.language(newBase)
+        val locale = java.util.Locale.forLanguageTag(lang)
+        val config = android.content.res.Configuration(newBase.resources.configuration)
+        config.setLocale(locale)
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         signedIn.value = io.github.bickworld555.hiddenchat.NativeSession.exists(applicationContext)
@@ -60,9 +71,11 @@ class NativeUiActivity : FragmentActivity() {
             // Held at the composition root so the settings sub-screens below can change them and the whole UI reflows.
             var themeMode by remember { mutableStateOf(io.github.bickworld555.hiddenchat.ui.NativeAppSettings.themeMode(applicationContext)) }
             var fontSizeId by remember { mutableStateOf(io.github.bickworld555.hiddenchat.ui.NativeAppSettings.fontSize(applicationContext)) }
+            var highContrast by remember { mutableStateOf(io.github.bickworld555.hiddenchat.ui.NativeAppSettings.increaseContrast(applicationContext)) }
+            var wallpaper by remember { mutableStateOf(io.github.bickworld555.hiddenchat.ui.NativeAppSettings.wallpaper(applicationContext)) }
             val themeOverride = when (themeMode) { "light" -> false; "dark" -> true; else -> null }
             val fontScale = when (fontSizeId) { "small" -> 0.85f; "large" -> 1.15f; "xlarge" -> 1.3f; else -> 1f }
-            HiddenTheme(override = themeOverride, fontScale = fontScale) {
+            HiddenTheme(override = themeOverride, fontScale = fontScale, highContrast = highContrast, wallpaper = wallpaper) {
                 val authed by signedIn.collectAsState()
                 // After a native sign-in the session (RelaySession) is written by the engine a moment later; poll for it
                 // while signed out so the UI switches from onboarding to the chat list as soon as the sign-in is
@@ -411,15 +424,27 @@ class NativeUiActivity : FragmentActivity() {
                     screen == "chats_settings" -> ChatsSettingsScreen(
                         themeMode = themeMode,
                         onChangeTheme = { mode -> themeMode = mode; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setThemeMode(applicationContext, mode) },
+                        wallpaper = wallpaper,
+                        onChangeWallpaper = { id -> wallpaper = id; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setWallpaper(applicationContext, id) },
                         onHandoff = settingsHandoff,
                         onBack = { screen = "settings" },
                     )
                     screen == "accessibility" -> AccessibilityScreen(
                         fontSize = fontSizeId,
                         onChangeFontSize = { id -> fontSizeId = id; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setFontSize(applicationContext, id) },
+                        increaseContrast = highContrast,
+                        onToggleContrast = { on -> highContrast = on; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setIncreaseContrast(applicationContext, on) },
                         onBack = { screen = "settings" },
                     )
-                    screen == "language" -> AppLanguageScreen(onBack = { screen = "settings" })
+                    screen == "language" -> AppLanguageScreen(
+                        language = io.github.bickworld555.hiddenchat.ui.NativeAppSettings.language(applicationContext),
+                        onChangeLanguage = { code ->
+                            io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setLanguage(applicationContext, code)
+                            // Re-create the activity so attachBaseContext applies the new locale to the string resources.
+                            recreate()
+                        },
+                        onBack = { screen = "settings" },
+                    )
                     // Item 4 forwarding + multi-select: pick a target chat, then send each chosen message there with the
                     // forwarded flag, oldest-first (the list is already in chat order).
                     forwardingMessages.isNotEmpty() -> NewChatScreen(

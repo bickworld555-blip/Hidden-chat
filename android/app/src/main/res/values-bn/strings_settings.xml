@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bengali (বাংলা) translation of the native Settings strings. Brand names stay in English. -->
+<resources>
+    <string name="set_title">সেটিংস</string>
+    <string name="set_profile">প্রোফাইল</string>
+    <string name="set_profile_sub">আপনার নাম, ইউজারনেম এবং অ্যাকাউন্ট আইডি</string>
+    <string name="set_subscription">সাবস্ক্রিপশন</string>
+    <string name="set_subscription_sub">ভেরিফায়েড ব্যাজ এবং প্রিমিয়াম ব্যবসায়িক ফিচার</string>
+    <string name="set_linked_devices">লিঙ্ক করা ডিভাইস</string>
+    <string name="set_linked_devices_sub">কম্পিউটারে আপনার অ্যাকাউন্ট ব্যবহার করুন</string>
+    <string name="set_account">অ্যাকাউন্ট</string>
+    <string name="set_account_sub">অ্যাপ লক, পাসওয়ার্ড, ইউজারনেম, অ্যাকাউন্ট মুছুন</string>
+    <string name="set_privacy">গোপনীয়তা</string>
+    <string name="set_privacy_sub">স্ক্রিন সুরক্ষা, ব্লক করা অ্যাকাউন্ট, অদৃশ্য হওয়া বার্তা</string>
+    <string name="set_lists">তালিকা</string>
+    <string name="set_lists_sub">মানুষ ও গ্রুপ গুছিয়ে রাখুন</string>
+    <string name="set_chats">চ্যাট</string>
+    <string name="set_chats_sub">থিম, ওয়ালপেপার, ব্যাকআপ, চ্যাট ইতিহাস</string>
+    <string name="set_notifications">বিজ্ঞপ্তি</string>
+    <string name="set_notifications_sub">বার্তা, গ্রুপ ও কলের টোন</string>
+    <string name="set_storage">স্টোরেজ ও ডেটা</string>
+    <string name="set_storage_sub">নেটওয়ার্ক ব্যবহার, স্বয়ংক্রিয় ডাউনলোড</string>
+    <string name="set_fb_ig">Facebook ও Instagram</string>
+    <string name="set_fb_ig_sub">আপনার ব্যবসায়িক প্রোফাইলে আপনার লিঙ্ক</string>
+    <string name="set_accessibility">অ্যাক্সেসিবিলিটি</string>
+    <string name="set_accessibility_sub">কনট্রাস্ট বাড়ান, মোশন কমান, ফন্টের আকার</string>
+    <string name="set_language">অ্যাপের ভাষা</string>
+    <string name="set_language_sub">English, বাংলা, हिन्दी</string>
+    <string name="set_help">সাহায্য</string>
+    <string name="set_help_sub">সহায়তা কেন্দ্র, যোগাযোগ করুন, গোপনীয়তা নীতি</string>
+    <string name="set_feedback">মতামত</string>
+    <string name="set_feedback_sub">কারিগরি সমস্যা জানান বা পরামর্শ দিন</string>
+    <string name="set_invite">কন্টাক্ট আমন্ত্রণ জানান</string>
+    <string name="set_invite_sub">Hidden Messenger-এ কাউকে আমন্ত্রণ জানান</string>
+    <string name="set_about">সম্পর্কে</string>
+    <string name="set_account_line">অ্যাকাউন্ট: %1$s</string>
+    <string name="set_sign_out">সাইন আউট</string>
+    <string name="set_sign_out_title">সাইন আউট করবেন?</string>
+    <string name="set_sign_out_body">এই ডিভাইসে আবার সাইন ইন করতে আপনার পাসওয়ার্ড লাগবে। আপনার অন্য ডিভাইসে চ্যাটগুলো থেকে যাবে।</string>
+
+    <string name="common_cancel">বাতিল</string>
+    <string name="common_done">সম্পন্ন</string>
+    <string name="common_selected">নির্বাচিত</string>
+
+    <string name="acc_security">নিরাপত্তা</string>
+    <string name="acc_app_lock">অ্যাপ লক</string>
+    <string name="acc_app_lock_on">আঙুলের ছাপ, ফেস, পাসকি বা স্ক্রিন লক দিয়ে আনলক করুন</string>
+    <string name="acc_app_lock_off">এটি ব্যবহার করতে এই ফোনে একটি স্ক্রিন লক সেট করুন</string>
+    <string name="acc_change_pw">পাসওয়ার্ড পরিবর্তন</string>
+    <string name="acc_change_pw_sub">যে পাসওয়ার্ড দিয়ে সাইন ইন করেন তা আপডেট করুন</string>
+    <string name="acc_section">অ্যাকাউন্ট</string>
+    <string name="acc_username">ইউজারনেম</string>
+    <string name="acc_username_sub">আপনার @username পরিবর্তন করুন</string>
+    <string name="acc_contacts">আপনার কন্টাক্ট</string>
+    <string name="acc_contacts_sub">যাদের বার্তা পাঠাতে পারেন</string>
+    <string name="acc_delete">অ্যাকাউন্ট মুছুন</string>
+    <string name="acc_delete_sub">আপনার অ্যাকাউন্ট ও ডেটা স্থায়ীভাবে মুছে ফেলুন</string>
+
+    <string name="priv_on_device">এই ডিভাইসে</string>
+    <string name="priv_hide">স্ক্রিনের বিষয়বস্তু লুকান</string>
+    <string name="priv_hide_sub">স্ক্রিনশট আটকায় এবং Recents-এ অ্যাপ লুকায়</string>
+    <string name="priv_require_unlock">আনলক আবশ্যক</string>
+    <string name="priv_require_unlock_on">অ্যাপ খুলতে আঙুলের ছাপ, ফেস বা স্ক্রিন লক চান</string>
+    <string name="priv_require_unlock_off">এটি ব্যবহার করতে এই ফোনে একটি স্ক্রিন লক সেট করুন</string>
+    <string name="priv_account">অ্যাকাউন্ট গোপনীয়তা</string>
+    <string name="priv_blocked">ব্লক করা অ্যাকাউন্ট</string>
+    <string name="priv_blocked_sub">যাদের ব্লক করেছেন</string>
+    <string name="priv_disappearing">অদৃশ্য হওয়া বার্তা</string>
+    <string name="priv_disappearing_sub">নতুন চ্যাটের ডিফল্ট টাইমার</string>
+    <string name="priv_last_seen">সর্বশেষ দেখা, ছবি ও সম্পর্কে</string>
+    <string name="priv_last_seen_sub">কে আপনার তথ্য দেখতে পারবে</string>
+
+    <string name="chats_display">প্রদর্শন</string>
+    <string name="chats_theme">থিম</string>
+    <string name="chats_default_theme">ডিফল্ট চ্যাট থিম</string>
+    <string name="chats_default_theme_sub">চ্যাটের পেছনে দেখানো ওয়ালপেপার</string>
+    <string name="chats_backup_section">ব্যাকআপ</string>
+    <string name="chats_backup">চ্যাট ব্যাকআপ</string>
+    <string name="chats_backup_sub">এনক্রিপ্টেড ব্যাকআপ, পুনরুদ্ধার ও চ্যাট এক্সপোর্ট</string>
+    <string name="chats_transfer">চ্যাট স্থানান্তর</string>
+    <string name="chats_transfer_sub">আপনার চ্যাট অন্য ডিভাইসে সরান</string>
+    <string name="chats_history">চ্যাট ইতিহাস</string>
+    <string name="chats_history_sub">আপনার চ্যাট ইতিহাস এক্সপোর্ট বা মুছুন</string>
+
+    <string name="theme_dialog_title">থিম</string>
+    <string name="theme_system">সিস্টেম ডিফল্ট</string>
+    <string name="theme_light">হালকা</string>
+    <string name="theme_dark">গাঢ়</string>
+
+    <string name="wp_dialog_title">ডিফল্ট চ্যাট থিম</string>
+    <string name="wp_doodle">ডিফল্ট</string>
+    <string name="wp_dots">ডটস</string>
+    <string name="wp_grid">গ্রিড</string>
+    <string name="wp_waves">ওয়েভস</string>
+    <string name="wp_plain">সাদামাটা</string>
+    <string name="wp_navy">নেভি</string>
+    <string name="wp_harbour">হারবার</string>
+    <string name="wp_slate">স্লেট</string>
+    <string name="wp_dawn">ভোর</string>
+
+    <string name="acc_increase_contrast">কনট্রাস্ট বাড়ান</string>
+    <string name="acc_contrast_on">গাঢ় লেখা ও সীমানা</string>
+    <string name="acc_contrast_off">স্ট্যান্ডার্ড রং</string>
+    <string name="acc_reduce_motion">মোশন কমান</string>
+    <string name="acc_motion_on">অ্যানিমেশন ছাড়া স্ক্রিন পরিবর্তন হয়</string>
+    <string name="acc_motion_off">ট্রানজিশন ও মোশন ইফেক্ট চালু আছে</string>
+    <string name="acc_font_size">ফন্টের আকার</string>
+    <string name="font_dialog_title">ফন্টের আকার</string>
+    <string name="font_small">ছোট</string>
+    <string name="font_default">ডিফল্ট</string>
+    <string name="font_large">বড়</string>
+    <string name="font_xlarge">অতি বড়</string>
+
+    <string name="lang_english">English</string>
+    <string name="lang_bengali">বাংলা (Bengali)</string>
+    <string name="lang_hindi">हिन्दी (Hindi)</string>
+    <string name="lang_note">এখন Hidden Messenger ইংরেজিতে আছে। আরও ভাষা শীঘ্রই আসছে।</string>
+</resources>

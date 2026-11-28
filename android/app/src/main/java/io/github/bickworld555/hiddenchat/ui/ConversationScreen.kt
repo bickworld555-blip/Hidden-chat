@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import io.github.bickworld555.hiddenchat.ui.theme.bubbleInkColor
 import io.github.bickworld555.hiddenchat.ui.theme.bubbleMetaColor
 import io.github.bickworld555.hiddenchat.ui.theme.chatBgColor
+import io.github.bickworld555.hiddenchat.ui.theme.chatWallpaperColor
 import io.github.bickworld555.hiddenchat.ui.theme.composerFieldColor
 import io.github.bickworld555.hiddenchat.ui.theme.incomingBubbleColor
 import io.github.bickworld555.hiddenchat.ui.theme.outgoingBubbleColor
@@ -225,7 +226,9 @@ fun ConversationScreen(
     // Phase 5 view-once: the decrypted bytes of a just-opened view-once photo, shown full-screen until dismissed.
     var viewOnceImage by remember { mutableStateOf<ByteArray?>(null) }
     Scaffold(
-        containerColor = chatBgColor(),
+        // The message surface honours the chosen chat wallpaper (Settings › Chats › Default chat theme); the composer
+        // bar below keeps the base chat background, like WhatsApp.
+        containerColor = chatWallpaperColor(),
         topBar = {
             // Item 4 multi-select: while messages are selected, the top bar becomes a selection bar (count + bulk
             // Forward / Delete-for-everyone), like WhatsApp; otherwise the normal chat header.

@@ -48,6 +48,20 @@ private val LightColors = lightColorScheme(
  */
 val LocalDarkOverride = staticCompositionLocalOf<Boolean?> { null }
 
+/**
+ * The Accessibility "Increase contrast" setting. When on, the native UI mirrors the web's `[data-contrast="high"]` rule
+ * (src/styles.css): muted text (--wa-sub) becomes full text ink and dividers (--wa-line) become 55% of it. Provided by
+ * [HiddenTheme] from the saved choice; read by [waSub] / [waLine].
+ */
+val LocalHighContrast = staticCompositionLocalOf { false }
+
+/**
+ * The Chats "Default chat theme" (wallpaper) id (src/wallpaper.js WALLPAPERS). Provided by [HiddenTheme] and read by the
+ * conversation surface via [chatWallpaperColor]; the solid wallpapers paint their own colour, the patterns keep the base
+ * chat background (the SVG patterns are web-only for now).
+ */
+val LocalChatWallpaper = staticCompositionLocalOf { "doodle" }
+
 /** The in-force dark/light for the native UI: the user's Theme override when set, otherwise the system setting. */
 @Composable fun hmIsDark(): Boolean = LocalDarkOverride.current ?: isSystemInDarkTheme()
 
@@ -59,6 +73,18 @@ val LocalDarkOverride = staticCompositionLocalOf<Boolean?> { null }
 @Composable fun bubbleMetaColor(): Color = if (hmIsDark()) Color(0xFF8FA3BF) else Color(0xFF5D6F86) // --wa-sub
 // The conversation scroll + composer background (--wa-chat-bg) and the mobile header (--wa-panel).
 @Composable fun chatBgColor(): Color = if (hmIsDark()) Color(0xFF0A1220) else Color(0xFFE8EFF8) // --wa-chat-bg
+// The conversation surface honouring the chosen wallpaper (Settings › Chats › Default chat theme). Solid wallpapers use
+// their own colour (src/styles.css [data-wallpaper]); the patterns and "plain" keep the base --wa-chat-bg.
+@Composable fun chatWallpaperColor(): Color = chatWallpaperColorFor(LocalChatWallpaper.current)
+
+/** The surface colour for a specific wallpaper id (used by the picker's swatches and the conversation surface). */
+@Composable fun chatWallpaperColorFor(id: String): Color = when (id) {
+    "navy" -> Color(0xFF102447)
+    "harbour" -> Color(0xFF1D3B66)
+    "slate" -> Color(0xFF2B3646)
+    "dawn" -> Color(0xFFDFE8F5)
+    else -> chatBgColor() // doodle / dots / grid / waves / plain → the base chat background
+}
 @Composable fun composerFieldColor(): Color = if (hmIsDark()) Color(0xFF222931) else Color(0xFFFAFBFC) // .composer bg
 @Composable fun waDanger(): Color = if (hmIsDark()) Color(0xFFF15C6D) else Color(0xFFEA0038) // .wa-info-row.danger
 
@@ -68,8 +94,9 @@ val LocalDarkOverride = staticCompositionLocalOf<Boolean?> { null }
 @Composable fun waBg(): Color = if (hmIsDark()) Color(0xFF0D1626) else Color(0xFFFFFFFF)
 @Composable fun waPanel(): Color = if (hmIsDark()) Color(0xFF16233A) else Color(0xFFF2F6FB)
 @Composable fun waText(): Color = if (hmIsDark()) Color(0xFFE6EDF7) else Color(0xFF0F1B2D)
-@Composable fun waSub(): Color = if (hmIsDark()) Color(0xFF8FA3BF) else Color(0xFF5D6F86)
-@Composable fun waLine(): Color = if (hmIsDark()) Color(0xFF1E2C45) else Color(0xFFE3EAF3)
+// High contrast (web [data-contrast="high"]): --wa-sub becomes the full text ink, --wa-line becomes 55% of it.
+@Composable fun waSub(): Color = if (LocalHighContrast.current) waText() else if (hmIsDark()) Color(0xFF8FA3BF) else Color(0xFF5D6F86)
+@Composable fun waLine(): Color = if (LocalHighContrast.current) waText().copy(alpha = 0.55f) else if (hmIsDark()) Color(0xFF1E2C45) else Color(0xFFE3EAF3)
 @Composable fun waGreen(): Color = if (hmIsDark()) Color(0xFF3B8CFF) else Color(0xFF1A73E8)
 @Composable fun waNavBg(): Color = if (hmIsDark()) Color(0xFF1D232B) else Color(0xFFFBFBFC)
 @Composable fun waNavInactive(): Color = Color(0xFF89919B)
@@ -86,12 +113,19 @@ val LocalDarkOverride = staticCompositionLocalOf<Boolean?> { null }
 fun HiddenTheme(
     override: Boolean? = null,
     fontScale: Float = 1f,
+    highContrast: Boolean = false,
+    wallpaper: String = "doodle",
     content: @Composable () -> Unit,
 ) {
     val dark = override ?: isSystemInDarkTheme()
     val base = LocalDensity.current
     val scaled = Density(density = base.density, fontScale = base.fontScale * fontScale)
-    CompositionLocalProvider(LocalDarkOverride provides override, LocalDensity provides scaled) {
+    CompositionLocalProvider(
+        LocalDarkOverride provides override,
+        LocalHighContrast provides highContrast,
+        LocalChatWallpaper provides wallpaper,
+        LocalDensity provides scaled,
+    ) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,
             typography = Typography(),

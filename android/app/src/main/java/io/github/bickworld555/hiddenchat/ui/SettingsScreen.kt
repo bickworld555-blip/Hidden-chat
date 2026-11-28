@@ -1,6 +1,7 @@
 package io.github.bickworld555.hiddenchat.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,9 +69,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.bickworld555.hiddenchat.R
 import io.github.bickworld555.hiddenchat.ui.theme.waBg
 import io.github.bickworld555.hiddenchat.ui.theme.waDanger
 import io.github.bickworld555.hiddenchat.ui.theme.waGreen
@@ -80,10 +83,9 @@ import io.github.bickworld555.hiddenchat.ui.theme.waText
 
 /**
  * The native Settings hub — a same-to-same port of the web Settings (ToolsView, src/components/ToolsView.jsx) in the
- * WhatsApp-Business layout. The full item tree renders natively; the simple, local items (app lock, screen security,
- * Theme, Accessibility, App language) are handled natively, while the data-heavy, backend-coupled flows (Subscription,
- * Lists, Notifications, Storage, Facebook & Instagram, Chat backup, Help, Feedback, Invite, change-password, username,
- * delete-account) hand off to the audited WebView where they already work ([onHandoff] → the engine's Settings/sheet).
+ * WhatsApp-Business layout. All user-facing text is bound to string resources (res/values/strings_settings.xml + the
+ * bn/hi translations) so the App language switcher re-localises it. The simple, local items are handled natively; the
+ * data-heavy, backend-coupled flows hand off to the audited WebView ([onHandoff] → the engine's Settings/sheet).
  */
 @Composable
 fun SettingsScreen(
@@ -111,38 +113,38 @@ fun SettingsScreen(
     var confirmSignOut by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(waBg())) {
-        InfoHeader("Settings", onBack)
+        InfoHeader(stringResource(R.string.set_title), onBack)
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             InfoSection(null) {
-                InfoRow(Icons.Outlined.Person, "Profile", "Your name, username and account ID", onClick = onOpenProfile)
+                InfoRow(Icons.Outlined.Person, stringResource(R.string.set_profile), stringResource(R.string.set_profile_sub), onClick = onOpenProfile)
             }
             // The main WhatsApp-Business Settings list, in the web's order. Native items open native sub-screens; the
             // rest hand off to the audited WebView Settings/sheet (onHandoff → requestShowTab deep-link).
             InfoSection(null) {
-                InfoRow(Icons.Outlined.WorkspacePremium, "Subscription", "Verified badge and premium business features", onClick = { onHandoff("tools#verified") })
-                InfoRow(Icons.Outlined.Devices, "Linked devices", "Use your account on a computer", onClick = onOpenDevices)
-                InfoRow(Icons.Outlined.Password, "Account", "App lock, password, username, delete account", onClick = onOpenAccount)
-                InfoRow(Icons.Outlined.Lock, "Privacy", "Screen security, blocked accounts, disappearing messages", onClick = onOpenPrivacy)
-                InfoRow(Icons.Outlined.Checklist, "Lists", "Organise people and groups", onClick = { onHandoff("tools#lists") })
-                InfoRow(Icons.Outlined.ChatBubbleOutline, "Chats", "Theme, wallpaper, backup, chat history", onClick = onOpenChats)
-                InfoRow(Icons.Outlined.Notifications, "Notifications", "Message, group and call tones", onClick = { onHandoff("tools#notifications") })
-                InfoRow(Icons.Outlined.Storage, "Storage and data", "Network usage, auto-download", onClick = { onHandoff("tools#storage") })
-                InfoRow(Icons.Outlined.AlternateEmail, "Facebook & Instagram", "Your links on your business profile", onClick = { onHandoff("tools#businessprofile") })
-                InfoRow(Icons.Outlined.Accessibility, "Accessibility", "Increase contrast, reduce motion, font size", onClick = onOpenAccessibility)
-                InfoRow(Icons.Outlined.Language, "App language", "English, বাংলা, हिन्दी", onClick = onOpenLanguage)
-                InfoRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help", "Help Centre, contact us, privacy policy", onClick = { onHandoff("tools#help") })
-                InfoRow(Icons.Outlined.Feedback, "Feedback", "Report a technical issue or suggest an idea", onClick = { onHandoff("tools#support") })
-                InfoRow(Icons.Outlined.PersonAddAlt, "Invite a contact", "Invite someone to Hidden Messenger", onClick = { onHandoff("tools#invite") })
+                InfoRow(Icons.Outlined.WorkspacePremium, stringResource(R.string.set_subscription), stringResource(R.string.set_subscription_sub), onClick = { onHandoff("tools#verified") })
+                InfoRow(Icons.Outlined.Devices, stringResource(R.string.set_linked_devices), stringResource(R.string.set_linked_devices_sub), onClick = onOpenDevices)
+                InfoRow(Icons.Outlined.Password, stringResource(R.string.set_account), stringResource(R.string.set_account_sub), onClick = onOpenAccount)
+                InfoRow(Icons.Outlined.Lock, stringResource(R.string.set_privacy), stringResource(R.string.set_privacy_sub), onClick = onOpenPrivacy)
+                InfoRow(Icons.Outlined.Checklist, stringResource(R.string.set_lists), stringResource(R.string.set_lists_sub), onClick = { onHandoff("tools#lists") })
+                InfoRow(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.set_chats), stringResource(R.string.set_chats_sub), onClick = onOpenChats)
+                InfoRow(Icons.Outlined.Notifications, stringResource(R.string.set_notifications), stringResource(R.string.set_notifications_sub), onClick = { onHandoff("tools#notifications") })
+                InfoRow(Icons.Outlined.Storage, stringResource(R.string.set_storage), stringResource(R.string.set_storage_sub), onClick = { onHandoff("tools#storage") })
+                InfoRow(Icons.Outlined.AlternateEmail, stringResource(R.string.set_fb_ig), stringResource(R.string.set_fb_ig_sub), onClick = { onHandoff("tools#businessprofile") })
+                InfoRow(Icons.Outlined.Accessibility, stringResource(R.string.set_accessibility), stringResource(R.string.set_accessibility_sub), onClick = onOpenAccessibility)
+                InfoRow(Icons.Outlined.Language, stringResource(R.string.set_language), stringResource(R.string.set_language_sub), onClick = onOpenLanguage)
+                InfoRow(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.set_help), stringResource(R.string.set_help_sub), onClick = { onHandoff("tools#help") })
+                InfoRow(Icons.Outlined.Feedback, stringResource(R.string.set_feedback), stringResource(R.string.set_feedback_sub), onClick = { onHandoff("tools#support") })
+                InfoRow(Icons.Outlined.PersonAddAlt, stringResource(R.string.set_invite), stringResource(R.string.set_invite_sub), onClick = { onHandoff("tools#invite") })
             }
-            InfoSection("About") {
+            InfoSection(stringResource(R.string.set_about)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
-                    if (accountId.isNotBlank()) Text("Account: $accountId", color = waSub(), fontSize = 13.sp)
+                    if (accountId.isNotBlank()) Text(stringResource(R.string.set_account_line, accountId), color = waSub(), fontSize = 13.sp)
                     Text("Hidden Messenger${if (version.isNotBlank()) " · v$version" else ""}", color = waSub(), fontSize = 13.sp)
                 }
             }
             // Sign out of THIS device: hands off to the engine's audited logout, after a confirmation.
             InfoSection(null) {
-                InfoRow(Icons.AutoMirrored.Outlined.Logout, "Sign out", null, danger = true, onClick = { confirmSignOut = true })
+                InfoRow(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.set_sign_out), null, danger = true, onClick = { confirmSignOut = true })
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -150,10 +152,10 @@ fun SettingsScreen(
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out?") },
-            text = { Text("You'll need your password to sign back in on this device. Your chats stay on your other devices.") },
-            confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text("Sign out", color = waDanger()) } },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.set_sign_out_title)) },
+            text = { Text(stringResource(R.string.set_sign_out_body)) },
+            confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text(stringResource(R.string.set_sign_out), color = waDanger()) } },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
@@ -174,22 +176,22 @@ fun AccountScreen(
     onBack: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize().background(waBg())) {
-        InfoHeader("Account", onBack)
+        InfoHeader(stringResource(R.string.set_account), onBack)
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            InfoSection("Security") {
+            InfoSection(stringResource(R.string.acc_security)) {
                 InfoRow(
-                    Icons.Outlined.Lock, "App lock",
-                    if (unlockAvailable) "Unlock with fingerprint, face, passkey or screen lock" else "Set up a screen lock on this phone to use this",
+                    Icons.Outlined.Lock, stringResource(R.string.acc_app_lock),
+                    if (unlockAvailable) stringResource(R.string.acc_app_lock_on) else stringResource(R.string.acc_app_lock_off),
                     trailing = { Switch(checked = appLock, onCheckedChange = onToggleAppLock, enabled = unlockAvailable, colors = accentSwitch()) },
                 )
-                InfoRow(Icons.Outlined.Password, "Change password", "Update the password you sign in with", onClick = { onHandoff("tools#account") })
+                InfoRow(Icons.Outlined.Password, stringResource(R.string.acc_change_pw), stringResource(R.string.acc_change_pw_sub), onClick = { onHandoff("tools#account") })
             }
-            InfoSection("Account") {
-                InfoRow(Icons.Outlined.AlternateEmail, "Username", "Change your @username", onClick = { onHandoff("tools#account") })
-                InfoRow(Icons.Outlined.Contacts, "Your contacts", "People you can message", onClick = onOpenContacts)
+            InfoSection(stringResource(R.string.acc_section)) {
+                InfoRow(Icons.Outlined.AlternateEmail, stringResource(R.string.acc_username), stringResource(R.string.acc_username_sub), onClick = { onHandoff("tools#account") })
+                InfoRow(Icons.Outlined.Contacts, stringResource(R.string.acc_contacts), stringResource(R.string.acc_contacts_sub), onClick = onOpenContacts)
             }
             InfoSection(null) {
-                InfoRow(Icons.Outlined.DeleteForever, "Delete account", "Permanently delete your account and data", danger = true, onClick = { onHandoff("tools#account") })
+                InfoRow(Icons.Outlined.DeleteForever, stringResource(R.string.acc_delete), stringResource(R.string.acc_delete_sub), danger = true, onClick = { onHandoff("tools#account") })
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -212,24 +214,24 @@ fun PrivacyScreen(
     onBack: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize().background(waBg())) {
-        InfoHeader("Privacy", onBack)
+        InfoHeader(stringResource(R.string.set_privacy), onBack)
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            InfoSection("On this device") {
+            InfoSection(stringResource(R.string.priv_on_device)) {
                 InfoRow(
-                    Icons.Outlined.VisibilityOff, "Hide screen contents",
-                    "Blocks screenshots and hides the app in Recents",
+                    Icons.Outlined.VisibilityOff, stringResource(R.string.priv_hide),
+                    stringResource(R.string.priv_hide_sub),
                     trailing = { Switch(checked = secureScreen, onCheckedChange = onToggleSecureScreen, colors = accentSwitch()) },
                 )
                 InfoRow(
-                    Icons.Outlined.Lock, "Require unlock",
-                    if (unlockAvailable) "Ask for fingerprint, face or screen lock to open the app" else "Set up a screen lock on this phone to use this",
+                    Icons.Outlined.Lock, stringResource(R.string.priv_require_unlock),
+                    if (unlockAvailable) stringResource(R.string.priv_require_unlock_on) else stringResource(R.string.priv_require_unlock_off),
                     trailing = { Switch(checked = appLock, onCheckedChange = onToggleAppLock, enabled = unlockAvailable, colors = accentSwitch()) },
                 )
             }
-            InfoSection("Account privacy") {
-                InfoRow(Icons.Outlined.Block, "Blocked accounts", "People you've blocked", onClick = { onHandoff("tools#privacy") })
-                InfoRow(Icons.Outlined.Timer, "Disappearing messages", "Default timer for new chats", onClick = { onHandoff("tools#privacy") })
-                InfoRow(Icons.Outlined.Visibility, "Last seen, photo and about", "Who can see your details", onClick = { onHandoff("tools#privacy") })
+            InfoSection(stringResource(R.string.priv_account)) {
+                InfoRow(Icons.Outlined.Block, stringResource(R.string.priv_blocked), stringResource(R.string.priv_blocked_sub), onClick = { onHandoff("tools#privacy") })
+                InfoRow(Icons.Outlined.Timer, stringResource(R.string.priv_disappearing), stringResource(R.string.priv_disappearing_sub), onClick = { onHandoff("tools#privacy") })
+                InfoRow(Icons.Outlined.Visibility, stringResource(R.string.priv_last_seen), stringResource(R.string.priv_last_seen_sub), onClick = { onHandoff("tools#privacy") })
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -237,89 +239,117 @@ fun PrivacyScreen(
 }
 
 /**
- * Settings › Chats — Theme is a fully native, live choice (System / Light / Dark, applied by HiddenTheme); the data
- * flows (chat theme/wallpaper assets, backup, transfer, chat history) hand off to the audited web Chats/Backup screens.
+ * Settings › Chats — Theme (System / Light / Dark) and the chat wallpaper are both fully native, live choices applied by
+ * HiddenTheme / the conversation surface; the data flows (backup, transfer, chat history) hand off to the audited web.
  */
 @Composable
 fun ChatsSettingsScreen(
     themeMode: String,
     onChangeTheme: (String) -> Unit,
+    wallpaper: String,
+    onChangeWallpaper: (String) -> Unit,
     onHandoff: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     var themeDialog by remember { mutableStateOf(false) }
-    val themeLabel = when (themeMode) { "light" -> "Light"; "dark" -> "Dark"; else -> "System default" }
+    var wallpaperDialog by remember { mutableStateOf(false) }
+    val themeLabel = when (themeMode) {
+        "light" -> stringResource(R.string.theme_light)
+        "dark" -> stringResource(R.string.theme_dark)
+        else -> stringResource(R.string.theme_system)
+    }
     val themeIcon = when (themeMode) { "light" -> Icons.Outlined.LightMode; "dark" -> Icons.Outlined.DarkMode; else -> Icons.Outlined.BrightnessAuto }
+    val wallpaperLabel = wallpaperLabel(wallpaper)
 
     Column(modifier = Modifier.fillMaxSize().background(waBg())) {
-        InfoHeader("Chats", onBack)
+        InfoHeader(stringResource(R.string.set_chats), onBack)
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            InfoSection("Display") {
-                InfoRow(themeIcon, "Theme", themeLabel, onClick = { themeDialog = true })
-                InfoRow(Icons.Outlined.Palette, "Default chat theme", "Wallpaper shown behind your chats", onClick = { onHandoff("tools") })
+            InfoSection(stringResource(R.string.chats_display)) {
+                InfoRow(themeIcon, stringResource(R.string.chats_theme), themeLabel, onClick = { themeDialog = true })
+                InfoRow(
+                    Icons.Outlined.Palette, stringResource(R.string.chats_default_theme), wallpaperLabel,
+                    trailing = { WallpaperSwatch(wallpaper) },
+                    onClick = { wallpaperDialog = true },
+                )
             }
-            InfoSection("Backup") {
-                InfoRow(Icons.Outlined.Backup, "Chat backup", "Encrypted backup, restore and chat export", onClick = { onHandoff("tools#backup") })
-                InfoRow(Icons.Outlined.ImportExport, "Transfer chats", "Move your chats to another device", onClick = { onHandoff("tools#backup") })
-                InfoRow(Icons.Outlined.History, "Chat history", "Export or clear your chat history", onClick = { onHandoff("tools#backup") })
+            InfoSection(stringResource(R.string.chats_backup_section)) {
+                InfoRow(Icons.Outlined.Backup, stringResource(R.string.chats_backup), stringResource(R.string.chats_backup_sub), onClick = { onHandoff("tools#backup") })
+                InfoRow(Icons.Outlined.ImportExport, stringResource(R.string.chats_transfer), stringResource(R.string.chats_transfer_sub), onClick = { onHandoff("tools#backup") })
+                InfoRow(Icons.Outlined.History, stringResource(R.string.chats_history), stringResource(R.string.chats_history_sub), onClick = { onHandoff("tools#backup") })
             }
             Spacer(Modifier.height(16.dp))
         }
     }
     if (themeDialog) {
         ChoiceDialog(
-            title = "Theme",
-            options = listOf("system" to "System default", "light" to "Light", "dark" to "Dark"),
+            title = stringResource(R.string.theme_dialog_title),
+            options = listOf(
+                "system" to stringResource(R.string.theme_system),
+                "light" to stringResource(R.string.theme_light),
+                "dark" to stringResource(R.string.theme_dark),
+            ),
             selected = themeMode,
             onPick = onChangeTheme,
             onDismiss = { themeDialog = false },
         )
     }
+    if (wallpaperDialog) {
+        WallpaperDialog(selected = wallpaper, onPick = onChangeWallpaper, onDismiss = { wallpaperDialog = false })
+    }
 }
 
 /**
- * Settings › Accessibility — Font size is applied live (HiddenTheme scales every text size); Increase contrast and
- * Reduce motion are persisted native preferences (NativeAppSettings), kept in sync here.
+ * Settings › Accessibility — Font size (live, via HiddenTheme) and Increase contrast (live, repaints the muted text and
+ * dividers) are applied immediately; Reduce motion is a persisted native preference.
  */
 @Composable
 fun AccessibilityScreen(
     fontSize: String,
     onChangeFontSize: (String) -> Unit,
+    increaseContrast: Boolean,
+    onToggleContrast: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    var contrast by remember { mutableStateOf(NativeAppSettings.increaseContrast(context)) }
     var reduceMotion by remember { mutableStateOf(NativeAppSettings.reduceMotion(context)) }
     var fontDialog by remember { mutableStateOf(false) }
-    val fontLabel = when (fontSize) { "small" -> "Small"; "large" -> "Large"; "xlarge" -> "Extra large"; else -> "Default" }
+    val fontLabel = when (fontSize) {
+        "small" -> stringResource(R.string.font_small)
+        "large" -> stringResource(R.string.font_large)
+        "xlarge" -> stringResource(R.string.font_xlarge)
+        else -> stringResource(R.string.font_default)
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(waBg())) {
-        InfoHeader("Accessibility", onBack)
+        InfoHeader(stringResource(R.string.set_accessibility), onBack)
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             InfoSection(null) {
                 InfoRow(
-                    Icons.Outlined.Contrast, "Increase contrast",
-                    if (contrast) "Stronger text and borders" else "Standard colours",
-                    trailing = {
-                        Switch(checked = contrast, onCheckedChange = { on -> contrast = on; NativeAppSettings.setIncreaseContrast(context, on) }, colors = accentSwitch())
-                    },
+                    Icons.Outlined.Contrast, stringResource(R.string.acc_increase_contrast),
+                    if (increaseContrast) stringResource(R.string.acc_contrast_on) else stringResource(R.string.acc_contrast_off),
+                    trailing = { Switch(checked = increaseContrast, onCheckedChange = onToggleContrast, colors = accentSwitch()) },
                 )
                 InfoRow(
-                    Icons.Outlined.Animation, "Reduce motion",
-                    if (reduceMotion) "Screens switch without animation" else "Transitions and motion effects are on",
+                    Icons.Outlined.Animation, stringResource(R.string.acc_reduce_motion),
+                    if (reduceMotion) stringResource(R.string.acc_motion_on) else stringResource(R.string.acc_motion_off),
                     trailing = {
                         Switch(checked = reduceMotion, onCheckedChange = { on -> reduceMotion = on; NativeAppSettings.setReduceMotion(context, on) }, colors = accentSwitch())
                     },
                 )
-                InfoRow(Icons.Outlined.FormatSize, "Font size", fontLabel, onClick = { fontDialog = true })
+                InfoRow(Icons.Outlined.FormatSize, stringResource(R.string.acc_font_size), fontLabel, onClick = { fontDialog = true })
             }
             Spacer(Modifier.height(16.dp))
         }
     }
     if (fontDialog) {
         ChoiceDialog(
-            title = "Font size",
-            options = listOf("small" to "Small", "normal" to "Default", "large" to "Large", "xlarge" to "Extra large"),
+            title = stringResource(R.string.font_dialog_title),
+            options = listOf(
+                "small" to stringResource(R.string.font_small),
+                "normal" to stringResource(R.string.font_default),
+                "large" to stringResource(R.string.font_large),
+                "xlarge" to stringResource(R.string.font_xlarge),
+            ),
             selected = fontSize,
             onPick = onChangeFontSize,
             onDismiss = { fontDialog = false },
@@ -328,28 +358,26 @@ fun AccessibilityScreen(
 }
 
 /**
- * Settings › App language — the WhatsApp-Business language choices (English, বাংলা, हिन्दी). The choice is recorded
- * (NativeAppSettings), but the native strings stay English for now until localized resources ship.
+ * Settings › App language — the WhatsApp-Business language choices (English, বাংলা, हिन्दी). Selecting one persists it
+ * and re-creates the activity so the native string resources re-localise (kept on English by default).
  */
 @Composable
-fun AppLanguageScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var language by remember { mutableStateOf(NativeAppSettings.language(context)) }
-    val options = listOf("en" to "English", "bn" to "বাংলা (Bengali)", "hi" to "हिन्दी (Hindi)")
-
+fun AppLanguageScreen(language: String, onChangeLanguage: (String) -> Unit, onBack: () -> Unit) {
+    val options = listOf(
+        "en" to stringResource(R.string.lang_english),
+        "bn" to stringResource(R.string.lang_bengali),
+        "hi" to stringResource(R.string.lang_hindi),
+    )
     Column(modifier = Modifier.fillMaxSize().background(waBg())) {
-        InfoHeader("App language", onBack)
+        InfoHeader(stringResource(R.string.set_language), onBack)
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             InfoSection(null) {
                 options.forEach { (code, label) ->
-                    ChoiceRow(label, selected = language == code, onClick = {
-                        language = code
-                        NativeAppSettings.setLanguage(context, code)
-                    })
+                    ChoiceRow(label, selected = language == code, onClick = { if (language != code) onChangeLanguage(code) })
                 }
             }
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
-                Text("Hidden Messenger is in English for now. More languages are on the way.", color = waSub(), fontSize = 13.sp)
+                Text(stringResource(R.string.lang_note), color = waSub(), fontSize = 13.sp)
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -440,7 +468,7 @@ internal fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = waText(), fontSize = 16.sp, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = waGreen(), modifier = Modifier.size(20.dp))
+        if (selected) Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.common_selected), tint = waGreen(), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -469,7 +497,56 @@ internal fun ChoiceDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_done)) } },
+    )
+}
+
+// The chat wallpaper options (src/wallpaper.js WALLPAPERS), id → label resource. The patterns and "plain" keep the base
+// chat background natively (the SVG patterns are web-only); the solids paint their own colour (see chatWallpaperColor).
+private val WALLPAPER_IDS = listOf("doodle", "dots", "grid", "waves", "plain", "navy", "harbour", "slate", "dawn")
+
+@Composable
+private fun wallpaperLabel(id: String): String = when (id) {
+    "dots" -> stringResource(R.string.wp_dots)
+    "grid" -> stringResource(R.string.wp_grid)
+    "waves" -> stringResource(R.string.wp_waves)
+    "plain" -> stringResource(R.string.wp_plain)
+    "navy" -> stringResource(R.string.wp_navy)
+    "harbour" -> stringResource(R.string.wp_harbour)
+    "slate" -> stringResource(R.string.wp_slate)
+    "dawn" -> stringResource(R.string.wp_dawn)
+    else -> stringResource(R.string.wp_doodle)
+}
+
+/** A small round colour swatch previewing a wallpaper (its solid colour, or the base chat background for patterns). */
+@Composable
+private fun WallpaperSwatch(id: String) {
+    val color = io.github.bickworld555.hiddenchat.ui.theme.chatWallpaperColorFor(id)
+    Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(color).border(1.dp, waLine(), CircleShape))
+}
+
+/** The wallpaper picker — the 9 WALLPAPERS as rows with a colour swatch, label and a trailing check on the current one. */
+@Composable
+internal fun WallpaperDialog(selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.wp_dialog_title)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                WALLPAPER_IDS.forEach { id ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(id); onDismiss() }.padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WallpaperSwatch(id)
+                        Spacer(Modifier.width(14.dp))
+                        Text(wallpaperLabel(id), color = waText(), fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        if (id == selected) Icon(Icons.Outlined.Check, contentDescription = null, tint = waGreen(), modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_done)) } },
     )
 }
 
