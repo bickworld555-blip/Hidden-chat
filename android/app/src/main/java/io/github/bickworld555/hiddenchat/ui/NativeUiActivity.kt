@@ -336,6 +336,8 @@ class NativeUiActivity : FragmentActivity() {
                 }
                 // Contacts is reached from the Account sub-screen, so it steps back there.
                 BackHandler(enabled = !locked && screen == "contacts") { screen = "account" }
+                // Starred is reached from the Chats settings sub-screen.
+                BackHandler(enabled = !locked && screen == "starred") { screen = "chats_settings" }
                 BackHandler(enabled = !locked && screen == "settings") { screen = "chats" }
 
                 val current = openChat
@@ -426,8 +428,21 @@ class NativeUiActivity : FragmentActivity() {
                         onChangeTheme = { mode -> themeMode = mode; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setThemeMode(applicationContext, mode) },
                         wallpaper = wallpaper,
                         onChangeWallpaper = { id -> wallpaper = id; io.github.bickworld555.hiddenchat.ui.NativeAppSettings.setWallpaper(applicationContext, id) },
+                        onOpenStarred = { screen = "starred" },
                         onHandoff = settingsHandoff,
                         onBack = { screen = "settings" },
+                    )
+                    screen == "starred" -> StarredScreen(
+                        reloadKey = 0,
+                        onOpen = { chatKey, _ ->
+                            // Open the starred message's chat (native opens at the newest message; scroll-to is a later add).
+                            openChat = chats.find { it.id == chatKey } ?: run {
+                                val (name, avatar) = resolvePeer(chatKey)
+                                ChatRowData(chatKey, name.ifBlank { chatKey }, "", "", 0, avatar)
+                            }
+                            screen = "chats"
+                        },
+                        onBack = { screen = "chats_settings" },
                     )
                     screen == "accessibility" -> AccessibilityScreen(
                         fontSize = fontSizeId,
@@ -592,6 +607,14 @@ class NativeUiActivity : FragmentActivity() {
                                 runCatching { io.github.bickworld555.hiddenchat.NativeContacts.isBlocked(applicationContext, current.id) }.getOrDefault(false)
                             }
                         }
+                        // W4 starred messages: the account's starred message ids (NativeStars → GET /api/v1/stars), loaded
+                        // off the main thread when the chat opens, so each bubble can show the ★ and the menu can toggle it.
+                        var starredIds by remember(current.id) { mutableStateOf(emptySet<String>()) }
+                        LaunchedEffect(current.id) {
+                            starredIds = withContext(Dispatchers.IO) {
+                                runCatching { io.github.bickworld555.hiddenchat.NativeStars.ids(applicationContext) }.getOrDefault(emptySet())
+                            }
+                        }
                         val typingSender = remember(current.id) {
                             NativeTypingSender(current.id) { frame -> NativeForegroundSocket.sendRawFrame(frame.toString()) }
                         }
@@ -731,6 +754,15 @@ class NativeUiActivity : FragmentActivity() {
                             },
                             // Item 4 forwarding: open the chat picker for this message.
                             onForward = { message -> forwardingMessages = listOf(message) },
+                            // W4 starred: optimistically toggle the ★ then PUT/DELETE /api/v1/stars off the main thread.
+                            starredIds = starredIds,
+                            onStar = { messageId, starNow ->
+                                starredIds = if (starNow) starredIds + messageId else starredIds - messageId
+                                Thread({
+                                    if (starNow) io.github.bickworld555.hiddenchat.NativeStars.star(applicationContext, messageId)
+                                    else io.github.bickworld555.hiddenchat.NativeStars.unstar(applicationContext, messageId)
+                                }, "native-star").start()
+                            },
                             // Item 4 multi-select: forward every selected message (chat order), or delete-for-everyone each
                             // (the server enforces sender-only + the 24h window, so a non-deletable one is simply ignored).
                             onForwardMany = { list -> if (list.isNotEmpty()) forwardingMessages = list },

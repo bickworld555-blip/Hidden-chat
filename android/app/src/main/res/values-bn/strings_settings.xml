@@ -81,6 +81,10 @@
     <string name="chats_transfer_sub">আপনার চ্যাট অন্য ডিভাইসে সরান</string>
     <string name="chats_history">চ্যাট ইতিহাস</string>
     <string name="chats_history_sub">আপনার চ্যাট ইতিহাস এক্সপোর্ট বা মুছুন</string>
+    <string name="chats_starred">স্টার করা মেসেজ</string>
+    <string name="chats_starred_sub">আপনার অ্যাকাউন্টে, প্রতিটি ডিভাইসে সংরক্ষিত</string>
+    <string name="starred_title">স্টার করা মেসেজ</string>
+    <string name="starred_empty">যেকোনো মেসেজ চেপে ধরে স্টার করুন, যাতে পরে সহজে খুঁজে পান।</string>
 
     <string name="theme_dialog_title">থিম</string>
     <string name="theme_system">সিস্টেম ডিফল্ট</string>

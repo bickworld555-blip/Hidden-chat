@@ -81,6 +81,10 @@
     <string name="chats_transfer_sub">अपनी चैट दूसरे डिवाइस पर ले जाएँ</string>
     <string name="chats_history">चैट इतिहास</string>
     <string name="chats_history_sub">अपना चैट इतिहास एक्सपोर्ट या साफ़ करें</string>
+    <string name="chats_starred">तारांकित संदेश</string>
+    <string name="chats_starred_sub">आपके अकाउंट पर, हर डिवाइस पर सहेजा गया</string>
+    <string name="starred_title">तारांकित संदेश</string>
+    <string name="starred_empty">किसी भी संदेश को दबाकर तारांकित करें, ताकि बाद में आसानी से मिल जाए।</string>
 
     <string name="theme_dialog_title">थीम</string>
     <string name="theme_system">सिस्टम डिफ़ॉल्ट</string>

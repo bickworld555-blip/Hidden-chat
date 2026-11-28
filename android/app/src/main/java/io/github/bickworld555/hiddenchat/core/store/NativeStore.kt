@@ -324,6 +324,14 @@ class NativeStore private constructor(private val db: SQLiteDatabase, private va
      * (one per user, replacing any prior), or removes it when [emoji] is null. Item 4 reactions; mirrors store.js
      * applyReaction. No-op when the message is not stored here.
      */
+    /** The decrypted display text of a stored message (any chat — ids are unique), or null when not kept here. Used by
+     *  the native Starred list to preview a starred message from the local projection rather than re-decrypting. */
+    fun messageTextById(messageId: String): String? = exclusive {
+        db.rawQuery("SELECT text, deleted FROM chat_messages WHERE id = ? LIMIT 1", arrayOf(messageId)).use {
+            if (it.moveToNext()) { if (it.getInt(1) == 1) "" else (it.getString(0) ?: "") } else null
+        }
+    }
+
     fun addReaction(messageId: String, reactorId: String, emoji: String?) = exclusive {
         val row = db.rawQuery("SELECT chat_id, reactions FROM chat_messages WHERE id = ? LIMIT 1", arrayOf(messageId)).use {
             if (it.moveToNext()) Pair(it.getString(0), it.getString(1) ?: "") else null

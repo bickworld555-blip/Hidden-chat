@@ -174,6 +174,10 @@ fun ConversationScreen(
     onDelete: (String) -> Unit = {},
     // Item 4 forwarding: open the chat picker to forward this message. Default no-op.
     onForward: (MessageRowData) -> Unit = {},
+    // W4 starred messages: the ids of this chat's starred messages (shows the ★ + toggles the menu label), and a toggle
+    // callback (messageId, starNow). Starred messages sync on the account via the server (NativeStars). No-op defaults.
+    starredIds: Set<String> = emptySet(),
+    onStar: (String, Boolean) -> Unit = { _, _ -> },
     // Item 4 multi-select: forward every selected message, or delete-for-everyone the selected ids. Default no-op.
     onForwardMany: (List<MessageRowData>) -> Unit = {},
     onDeleteMany: (List<String>) -> Unit = {},
@@ -556,6 +560,8 @@ fun ConversationScreen(
                                 onEditStart = { editingMessage = message; draft = message.text; replyingTo = null },
                                 onDelete = { onDelete(message.id) },
                                 onForward = { onForward(message) },
+                                starred = message.id in starredIds,
+                                onStar = { onStar(message.id, message.id !in starredIds) },
                                 // Item 4 multi-select: tap toggles while selecting; "Select" in the menu starts it.
                                 selectionActive = selectionActive,
                                 selected = message.id in selectedIds,
@@ -1237,6 +1243,9 @@ private fun MessageBubble(
     onEditStart: () -> Unit = {},
     onDelete: () -> Unit = {},
     onForward: () -> Unit = {},
+    // W4 starred: whether THIS message is starred (shows a ★ by the time) and a toggle from the menu.
+    starred: Boolean = false,
+    onStar: () -> Unit = {},
     // Item 4 multi-select: whether the screen is in selection mode, whether THIS message is selected, and a toggle.
     selectionActive: Boolean = false,
     selected: Boolean = false,
@@ -1371,11 +1380,20 @@ private fun MessageBubble(
                             modifier = Modifier.padding(top = 3.dp).widthIn(max = 280.dp),
                         )
                     }
-                    if (message.time.isNotEmpty() || message.edited || message.expiresAt > 0 || (mine && message.status.isNotEmpty())) {
+                    if (message.time.isNotEmpty() || message.edited || message.expiresAt > 0 || starred || (mine && message.status.isNotEmpty())) {
                         Row(
                             modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            // W4 starred: a ★ on a starred message, like WhatsApp.
+                            if (starred) {
+                                Text(
+                                    "★",
+                                    color = bubbleMetaColor(),
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(end = 4.dp),
+                                )
+                            }
                             // Item 4 disappearing: a ⏱ on a message that will disappear.
                             if (message.expiresAt > 0) {
                                 Text(
@@ -1437,6 +1455,8 @@ private fun MessageBubble(
                     DropdownMenuItem(text = { Text("Reply") }, onClick = { onReply(); menuOpen = false })
                     // Item 4 forwarding: any message can be forwarded to another chat.
                     DropdownMenuItem(text = { Text("Forward") }, onClick = { onForward(); menuOpen = false })
+                    // W4 starred messages: star / unstar this message (synced on the account).
+                    DropdownMenuItem(text = { Text(if (starred) "Unstar" else "Star") }, onClick = { onStar(); menuOpen = false })
                     // Item 4 multi-select: start selection mode with this message selected.
                     DropdownMenuItem(text = { Text("Select") }, onClick = { onToggleSelect(); menuOpen = false })
                     // Item 4 edit/delete: only on my own messages (the server enforces sender-only + the time windows).

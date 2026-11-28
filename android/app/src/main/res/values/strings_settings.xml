@@ -90,6 +90,10 @@
     <string name="chats_transfer_sub">Move your chats to another device</string>
     <string name="chats_history">Chat history</string>
     <string name="chats_history_sub">Export or clear your chat history</string>
+    <string name="chats_starred">Starred messages</string>
+    <string name="chats_starred_sub">Saved on your account, on every device</string>
+    <string name="starred_title">Starred messages</string>
+    <string name="starred_empty">Tap and hold any message to star it, so you can find it later.</string>
 
     <!-- Theme dialog -->
     <string name="theme_dialog_title">Theme</string>
