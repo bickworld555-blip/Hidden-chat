@@ -120,7 +120,10 @@ object NativeGroupSend {
      * like a text group message. The counterpart receive already renders group media (NativeDelivery). Mirrors the direct
      * [NativeSend.sendMedia].
      */
-    fun sendGroupMedia(context: Context, chatId: String, content: String, thumb: String?, replyToId: String? = null): Boolean {
+    fun sendGroupMedia(
+        context: Context, chatId: String, content: String, thumb: String?, replyToId: String? = null,
+        mediaKind: String = "photo", durationSec: Int = 0,
+    ): Boolean {
         val ctx = context(context, chatId) ?: return false
         val inner = linkedMapOf<String, Any?>()
         if (!thumb.isNullOrEmpty()) inner["th"] = thumb
@@ -132,7 +135,7 @@ object NativeGroupSend {
         val ts = System.currentTimeMillis()
         try {
             ctx.store.addMessage(chatId, messageId, true, "", nowTime(ts), ts)
-            ctx.store.setMedia(messageId, "photo", thumb ?: "", 0, content)
+            ctx.store.setMedia(messageId, mediaKind, thumb ?: "", durationSec, content)
             ctx.store.raiseStatusById(messageId, "sent")
             if (!replyToId.isNullOrEmpty()) ctx.store.setReplyTo(chatId, messageId, replyToId)
         } catch (ignored: Throwable) { /* echo only */ }

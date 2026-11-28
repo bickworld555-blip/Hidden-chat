@@ -77,7 +77,10 @@ object NativeSend {
      * once (inner `th`, as the web does). Requires the native crypto core (sealTo) and an open send socket; returns
      * false otherwise, so the caller falls back to the WebView send path. Echoes the sent photo locally.
      */
-    fun sendMedia(context: Context, peerId: String, content: String, thumb: String?, replyToId: String? = null): Boolean {
+    fun sendMedia(
+        context: Context, peerId: String, content: String, thumb: String?, replyToId: String? = null,
+        mediaKind: String = "photo", durationSec: Int = 0,
+    ): Boolean {
         if (!NativeForegroundSocket.isOnline() && !NativeSendSocket.canSend() && !NativeRelay.canSend()) return false
         val inner = linkedMapOf<String, Any?>()
         if (!thumb.isNullOrEmpty()) inner["th"] = thumb // item 5: the carried preview thumbnail, same inner field as the web
@@ -92,7 +95,9 @@ object NativeSend {
         val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(ts)).lowercase(java.util.Locale.US)
         try {
             store?.addMessage(peerId, messageId, true, "", time, ts)
-            store?.setMedia(messageId, "photo", thumb ?: "", 0, content)
+            // [mediaKind]/[durationSec] carry the bubble's kind + length — "photo" for an attachment, "voice" + seconds
+            // for a voice note (item 6), so the native voice bubble renders its waveform + duration at once.
+            store?.setMedia(messageId, mediaKind, thumb ?: "", durationSec, content)
             store?.raiseStatusById(messageId, "sent")
             if (!replyToId.isNullOrEmpty()) store?.setReplyTo(peerId, messageId, replyToId)
         } catch (ignored: Throwable) { /* echo only */ }

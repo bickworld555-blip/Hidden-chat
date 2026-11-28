@@ -42,7 +42,11 @@ import io.github.bickworld555.hiddenchat.ui.theme.waText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import io.github.bickworld555.hiddenchat.ui.theme.waDanger
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.SolidColor
@@ -149,6 +153,11 @@ fun ConversationScreen(
     onAttachment: (String) -> Unit = {},
     // Phase 5 scheduled messages: long-pressing Send asks the host to pick a time and schedule the drafted text. No-op default.
     onSchedule: (String) -> Unit = {},
+    // Item 6 native voice notes: press-and-hold the mic (shown when the composer is empty) to record, slide left to
+    // cancel, release to send. onVoiceStart opens the mic (true when recording actually began — mic permission + the
+    // recorder started); onVoiceStop(send) finishes it, sending when not cancelled. No-op defaults.
+    onVoiceStart: () -> Boolean = { false },
+    onVoiceStop: (Boolean) -> Unit = {},
     // Phase 5 view-once: tapping a received view-once bubble asks the host to consume it (POST /messages/:id/view-once)
     // and decrypt it; the host calls back with the plaintext image bytes (null on failure) to show full-screen once.
     onViewOnce: (String, String, (ByteArray?) -> Unit) -> Unit = { _, _, cb -> cb(null) },
@@ -187,6 +196,15 @@ fun ConversationScreen(
     onDeleteChat: () -> Unit = {},
 ) {
     var draft by remember { mutableStateOf("") }
+    // Item 6 voice notes: whether the mic is recording right now, the running length, and whether the finger has slid
+    // far enough left to cancel (release then discards instead of sending).
+    var recording by remember { mutableStateOf(false) }
+    var recordElapsed by remember { mutableStateOf(0) }
+    var cancelArmed by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(recording) {
+        recordElapsed = 0
+        while (recording) { kotlinx.coroutines.delay(1000); recordElapsed += 1 }
+    }
     // Item 4 multi-select: the ids of the messages currently selected (empty = not in selection mode). Kept as ids and
     // resolved against the live list in chat order, so a message deleted/expired meanwhile simply drops out.
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
@@ -379,6 +397,24 @@ fun ConversationScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
+                    if (recording) {
+                        // Item 6 recording bar: a red dot + the running mm:ss + the slide-to-cancel hint, in place of the
+                        // input pill. Armed (slid far enough left) turns the hint red so release discards.
+                        Row(
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+                                .background(composerFieldColor()).padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(waDanger()))
+                            Spacer(Modifier.width(10.dp))
+                            Text("%d:%02d".format(recordElapsed / 60, recordElapsed % 60), color = waText(), fontSize = 15.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                if (cancelArmed) "Release to cancel" else "‹ Slide to cancel",
+                                color = if (cancelArmed) waDanger() else waSub(), fontSize = 13.sp,
+                            )
+                        }
+                    } else {
                     Row(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
                             .background(composerFieldColor()).padding(horizontal = 4.dp),
@@ -422,31 +458,63 @@ fun ConversationScreen(
                             ) { Icon(Icons.Outlined.Mood, contentDescription = "Emoji", tint = waSub(), modifier = Modifier.size(22.dp)) }
                         }
                     }
-                    // Tap sends (or saves an edit); long-press schedules the drafted text for later (Phase 5). The edit
-                    // flow has no scheduling.
-                    Box(
-                        modifier = Modifier.size(48.dp).clip(CircleShape)
-                            .background(waGreen().copy(alpha = if (draft.isNotBlank()) 1f else 0.55f))
-                            .combinedClickable(
-                                enabled = draft.isNotBlank(),
-                                onClick = {
-                                    val text = draft.trim()
-                                    if (text.isNotEmpty()) {
-                                        val editing = editingMessage
-                                        if (editing != null) { onEdit(editing.id, text); editingMessage = null } else { onSend(text, replyingTo?.id); replyingTo = null }
-                                        draft = ""; onDraft("")
+                    }
+                    // Item 6 voice notes: when the composer is empty (and not editing), the web shows a mic instead of send
+                    // (src/composer.js). Press-and-hold to record, slide left past the threshold to arm cancel, release to
+                    // send (or discard when armed); the mic turns red while recording.
+                    if (draft.isBlank() && editingMessage == null) {
+                        Box(
+                            modifier = Modifier.size(48.dp).clip(CircleShape)
+                                .background(if (recording) waDanger() else waGreen())
+                                .pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        if (!onVoiceStart()) return@awaitEachGesture
+                                        recording = true; cancelArmed = false
+                                        var armed = false
+                                        try {
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                val change = event.changes.firstOrNull { it.id == down.id }
+                                                if (change == null || !change.pressed) break
+                                                armed = (change.position.x - down.position.x) < -140f
+                                                cancelArmed = armed
+                                                change.consume()
+                                            }
+                                        } finally {
+                                            recording = false; cancelArmed = false
+                                            onVoiceStop(!armed)
+                                        }
                                     }
                                 },
-                                onLongClick = {
-                                    val text = draft.trim()
-                                    if (text.isNotEmpty() && editingMessage == null) {
-                                        onSchedule(text)
-                                        draft = ""; onDraft(""); replyingTo = null
-                                    }
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(22.dp)) }
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Outlined.Mic, contentDescription = "Record voice note", tint = Color.White, modifier = Modifier.size(22.dp)) }
+                    } else {
+                        // Tap sends (or saves an edit); long-press schedules the drafted text for later (Phase 5). The edit
+                        // flow has no scheduling.
+                        Box(
+                            modifier = Modifier.size(48.dp).clip(CircleShape)
+                                .background(waGreen())
+                                .combinedClickable(
+                                    onClick = {
+                                        val text = draft.trim()
+                                        if (text.isNotEmpty()) {
+                                            val editing = editingMessage
+                                            if (editing != null) { onEdit(editing.id, text); editingMessage = null } else { onSend(text, replyingTo?.id); replyingTo = null }
+                                            draft = ""; onDraft("")
+                                        }
+                                    },
+                                    onLongClick = {
+                                        val text = draft.trim()
+                                        if (text.isNotEmpty() && editingMessage == null) {
+                                            onSchedule(text)
+                                            draft = ""; onDraft(""); replyingTo = null
+                                        }
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(22.dp)) }
+                    }
                 }
             }
         },

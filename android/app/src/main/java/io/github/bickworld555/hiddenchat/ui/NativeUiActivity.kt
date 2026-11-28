@@ -204,6 +204,12 @@ class NativeUiActivity : FragmentActivity() {
 
                 // Native calls (gated behind hm_native_calls): the mic — and the camera for a video call — must be
                 // granted before the native WebRTC engine opens the device, so a call start/accept runs through this.
+                // Item 6 native voice notes: one recorder for the open conversation + the mic-permission request (the
+                // first press asks; the user presses again once granted). The recorder opens the mic only on a press.
+                val voiceRecorder = remember { io.github.bickworld555.hiddenchat.NativeVoiceRecorder() }
+                val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                    if (!granted) toast("Microphone permission is needed to record a voice note.")
+                }
                 var pendingCallAction by remember { mutableStateOf<(() -> Unit)?>(null) }
                 val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
                     val action = pendingCallAction; pendingCallAction = null
@@ -572,6 +578,25 @@ class NativeUiActivity : FragmentActivity() {
                                         datePicker.minDate = System.currentTimeMillis()
                                     }.show()
                                 }
+                            },
+                            // Item 6 native voice notes: press-and-hold the mic → NativeVoiceRecorder opens the mic (after
+                            // the RECORD_AUDIO grant); release → stop + encrypt/upload/send the voice: note off the main
+                            // thread (NativeVoiceSend, group-aware); slide-to-cancel → discard. The audio never leaves the
+                            // device unencrypted.
+                            onVoiceStart = {
+                                if (androidx.core.content.ContextCompat.checkSelfPermission(this@NativeUiActivity, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                    micPermission.launch(android.Manifest.permission.RECORD_AUDIO); false
+                                } else voiceRecorder.start(applicationContext)
+                            },
+                            onVoiceStop = { send ->
+                                if (send) {
+                                    val chatId = current.id
+                                    val clip = voiceRecorder.stop()
+                                    if (clip != null) Thread({
+                                        try { io.github.bickworld555.hiddenchat.NativeVoiceSend.sendVoice(applicationContext, chatId, clip.file, clip.mime, clip.seconds) }
+                                        finally { clip.file.delete() }
+                                    }, "native-voice-send").start()
+                                } else voiceRecorder.cancel()
                             },
                             typingLabel = if (isGroup) NativeTyping.groupLabelFrom(groupTyping[current.id]) else NativeTyping.labelFor(typing[current.id]),
                             onDraft = { text ->

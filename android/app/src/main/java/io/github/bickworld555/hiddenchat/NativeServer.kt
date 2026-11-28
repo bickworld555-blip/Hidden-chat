@@ -120,14 +120,17 @@ class NativeServer private constructor(private val origin: String, private val t
      * the ciphertext to /api/v1/media for one direct chat, under the neutral name "encrypted.bin". Returns the server's
      * media id, or null on failure. Photos fit a single request; chunked/direct-bucket uploads are not needed here.
      */
-    fun uploadMedia(receiverId: String, ciphertext: ByteArray): String? {
+    // [filename] names the DECRYPTED content for the server's content-type (the extension drives it): an attachment
+    // carries its name in the ref so this stays "encrypted.bin", but a voice note has no name in its ref, so the caller
+    // passes "voice.ogg"/"voice.m4a" so the recipient recovers the right audio mime (src/voice.js voiceMimeFromDisposition).
+    fun uploadMedia(receiverId: String, ciphertext: ByteArray, filename: String = "encrypted.bin"): String? {
         val octet = "application/octet-stream".toMediaType()
         val url = origin + "/api/v1/media?receiverId=" + java.net.URLEncoder.encode(receiverId, "UTF-8")
         val request = Request.Builder().url(url)
             .post(ciphertext.toRequestBody(octet))
             .header("Authorization", "Bearer $token")
             .header(ClientVersion.HEADER, ClientVersion.PROTOCOL.toString())
-            .header("X-File-Name", java.net.URLEncoder.encode("encrypted.bin", "UTF-8"))
+            .header("X-File-Name", java.net.URLEncoder.encode(filename, "UTF-8"))
             .build()
         return try {
             client.newCall(request).execute().use { response ->
