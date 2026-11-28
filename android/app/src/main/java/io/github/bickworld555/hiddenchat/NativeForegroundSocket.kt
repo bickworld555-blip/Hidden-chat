@@ -182,9 +182,14 @@ object NativeForegroundSocket {
             // yet (they carry groupId); the WebView still handles those.
             "presence:typing" -> {
                 val from = Json.string(event["userId"])
-                if (from != null && Json.string(event["groupId"]) == null) {
+                val groupId = Json.string(event["groupId"])
+                if (from != null) {
                     val active = (event["active"] as? Boolean) == true
-                    NativeTyping.note(from, if (!active) null else if (Json.string(event["kind"]) == "recording") "recording" else "typing")
+                    val kind = if (!active) null else if (Json.string(event["kind"]) == "recording") "recording" else "typing"
+                    if (groupId == null) NativeTyping.note(from, kind)
+                    // Group parity (item 4): a member is typing/recording in a group; keyed by the "group:<id>" chat with
+                    // the member's display name so the native group conversation can show "Alice is typing…".
+                    else NativeTyping.noteGroup("group:$groupId", from, Json.string(event["name"]) ?: from, kind)
                 }
                 sink?.forward(text)
             }
@@ -206,6 +211,10 @@ object NativeForegroundSocket {
             "message:reaction" -> onReaction(event)
             "message:edited" -> onEdited(event)
             "message:deleted" -> onDeleted(event)
+            // Group parity (item 4): a member edited or deleted a group message (server/parity.mjs PUT / index.mjs DELETE
+            // broadcast these). Apply to this device's native copy, then forward so the WebView stays consistent.
+            "group:message-edited" -> onGroupEdited(event)
+            "group:message-deleted" -> onGroupDeleted(event)
             "chat:disappearing" -> {
                 // Item 4 disappearing: the peer set (or cleared) this chat's timer; record it so our next send carries `ex`.
                 // Only a standard timer (24h/7d/90d) is accepted (NativeDisappear.clean, matching the web); any other
@@ -237,6 +246,14 @@ object NativeForegroundSocket {
         val delivery = NativeFetchHandler.handle(core, meUser, meDevice, event) ?: return
         android.util.Log.i("NFS", "incoming id=${delivery.messageId} opened=${delivery.opened} err=${delivery.error}")
         if (!delivery.opened) { sink?.forward(Json.stringify(event)); return } // can't decrypt → leave to the app, not acked
+        // A group reaction/edit/delete travels as a group message whose decrypted content is "ctl:…" (the sealed control,
+        // src/e2e/lifecycle.js): apply it to the native store and acknowledge it, but never render it as a message bubble.
+        if (delivery.groupId != null && NativeGroupControl.isGroupControl(delivery.displayText)) {
+            try { NativeGroupControl.apply(context, delivery.senderId, delivery.displayText) } catch (ignored: Throwable) { /* best-effort */ }
+            sendRawFrame(Json.stringify(Json.obj("type" to "message:delivered", "messageIds" to listOf(delivery.messageId))))
+            sendRawFrame(Json.stringify(Json.obj("type" to "queue:ack", "messageIds" to listOf(delivery.messageId), "eventIds" to emptyList<String>())))
+            return
+        }
         // updateChatList=true: native owns the socket now, so it must refresh the chat-list preview/time/unread itself
         // (the WebView mirror is suspended). The conversation + unread already update via addMessage inside persist.
         if (!NativeDelivery.persist(context, event, delivery, updateChatList = true)) { android.util.Log.w("NFS", "incoming: persist failed"); return }
@@ -308,6 +325,41 @@ object NativeForegroundSocket {
     private fun onDeleted(event: Map<String, Any?>) {
         val messageId = Json.string(event["messageId"]) ?: return
         if (Json.string(event["scope"]) == "everyone") appContext?.let { NativeStore.get(it)?.markDeleted(messageId) }
+        sink?.forward(Json.stringify(event))
+    }
+
+    // Group parity (item 4): a member edited a group message. `group:message-edited` carries the SEALED new text (the
+    // group Sender-Key envelope), opened here via the group ratchet — like the direct onEdited, but with openGroup. A
+    // member's edit is opened + applied + forwarded opened; my OWN edit echo (sealed without this device) stays forwarded.
+    private fun onGroupEdited(event: Map<String, Any?>) {
+        val messageId = Json.string(event["messageId"]) ?: return
+        val groupId = Json.string(event["groupId"])
+        val senderId = Json.string(event["senderId"]) ?: return
+        val content = event["content"]
+        if (groupId != null && senderId != meUser && content is String && NativeInbox.isEnvelope(content)) {
+            val core = CryptoCores.current()
+            if (core != null) {
+                try {
+                    val plaintext = NativeInbox.openGroup(core, groupId, meUser, meDevice, senderId, content)
+                    val newText = Json.string(Json.map(Json.parse(plaintext))?.get("c"))
+                    if (newText != null) {
+                        appContext?.let { NativeStore.get(it)?.editMessageText(messageId, MessagePreview.of(newText)) }
+                        sink?.forward(Json.stringify(Json.obj("type" to "group:message-edited", "groupId" to groupId, "messageId" to messageId, "senderId" to senderId, "content" to newText, "editedAt" to event["editedAt"])))
+                        return
+                    }
+                } catch (failed: Throwable) {
+                    android.util.Log.w("NFS", "group edit open failed id=$messageId: ${failed.message}")
+                }
+            }
+        }
+        sink?.forward(Json.stringify(event)) // own edit (already applied) or unopenable: leave to the WebView
+    }
+
+    // Group parity (item 4): a member deleted a group message for everyone (or it expired). No ciphertext — render the
+    // placeholder natively and forward for the WebView.
+    private fun onGroupDeleted(event: Map<String, Any?>) {
+        val messageId = Json.string(event["messageId"]) ?: return
+        appContext?.let { NativeStore.get(it)?.markDeleted(messageId) }
         sink?.forward(Json.stringify(event))
     }
 

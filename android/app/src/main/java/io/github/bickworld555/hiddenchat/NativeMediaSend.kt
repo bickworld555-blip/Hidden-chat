@@ -49,7 +49,11 @@ object NativeMediaSend {
         // View-once photos carry no preview thumbnail (the recipient must open to view once).
         val thumb = if (viewOnce) null else makeThumb(bytes)
         // Native seal path first (needs the native crypto core); otherwise the audited WebView send seals + relays it.
-        if (NativeSend.sendMedia(context, peerId, content, thumb, replyToId)) return true
+        // A group chat ("group:<id>") seals with the group Sender Keys and POSTs to the group endpoint; a direct chat
+        // uses the 1:1 ratchet. Either way the attachment ref + thumbnail are identical.
+        val sent = if (peerId.startsWith("group:")) NativeGroupSend.sendGroupMedia(context, peerId, content, thumb, replyToId)
+        else NativeSend.sendMedia(context, peerId, content, thumb, replyToId)
+        if (sent) return true
         NativeUiBridge.requestSendMedia(peerId, content, thumb)
         return true
     }

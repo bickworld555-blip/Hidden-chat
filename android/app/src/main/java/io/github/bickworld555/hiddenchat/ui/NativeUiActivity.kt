@@ -140,6 +140,11 @@ class NativeUiActivity : FragmentActivity() {
                 // Phase 5: the system photo picker (no runtime permission). The picked photo is encrypted, uploaded and
                 // sent to the open chat off the main thread (NativeMediaSend).
                 var pendingViewOnce by remember { mutableStateOf(false) }
+                // Group parity (item 4): a structured attachment (location/contact) seals with the group Sender Keys for a
+                // "group:<id>" chat, else the 1:1 ratchet — the native-first send either way, with the WebView fallback.
+                fun sendStructuredTo(chatId: String, content: String): Boolean =
+                    if (chatId.startsWith("group:")) NativeGroupSend.sendGroupStructured(applicationContext, chatId, content)
+                    else NativeSend.sendStructured(applicationContext, chatId, content)
                 val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
                     val chatId = openChat?.id
                     val viewOnce = pendingViewOnce
@@ -190,7 +195,7 @@ class NativeUiActivity : FragmentActivity() {
                     if (chatId != null) Thread({
                         val content = io.github.bickworld555.hiddenchat.NativeLocation.current(applicationContext)
                         if (content == null) mainHandler.post { toast("Couldn't get your location — try again outdoors.") }
-                        else if (!NativeSend.sendStructured(applicationContext, chatId, content)) NativeUiBridge.requestSend(chatId, content, null)
+                        else if (!sendStructuredTo(chatId, content)) NativeUiBridge.requestSend(chatId, content, null)
                     }, "native-location").start() else Unit
                 }
                 val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -365,7 +370,7 @@ class NativeUiActivity : FragmentActivity() {
                             showContactShare = false
                             if (chatId != null) Thread({
                                 val card = io.github.bickworld555.hiddenchat.NativeContactCard.contentFor(contact.id, contact.name, contact.avatar)
-                                if (!NativeSend.sendStructured(applicationContext, chatId, card)) NativeUiBridge.requestSend(chatId, card, null)
+                                if (!sendStructuredTo(chatId, card)) NativeUiBridge.requestSend(chatId, card, null)
                             }, "native-contact-share").start()
                         },
                         onBack = { showContactShare = false },
@@ -474,10 +479,11 @@ class NativeUiActivity : FragmentActivity() {
                         },
                     )
                     else -> {
-                        // Checklist item 4 typing indicators: the peer's live "typing…" (receive) and announcing our own
-                        // (send). Direct chats only — groups (chat id "group:…") carry a groupId the native path does not
-                        // own yet. Both flow over the native-owned socket, so they are inert unless native owns it.
+                        // Checklist item 4 typing indicators: the peer's / group members' live "typing…" (receive) and
+                        // announcing our own (send). Group parity: a group shows "Alice is typing…" from groupActivity.
+                        // Both flow over the native-owned socket, so they are inert unless native owns it.
                         val typing by NativeTyping.activity.collectAsState()
+                        val groupTyping by NativeTyping.groupActivity.collectAsState()
                         val isGroup = current.id.startsWith("group:")
                         // Phase 1 contact management: whether this peer is currently blocked, read from the server block
                         // list (drives the ⋮ menu's block/unblock label). Direct chats only; re-read on chat change.
@@ -513,7 +519,9 @@ class NativeUiActivity : FragmentActivity() {
                             },
                             // Stage 3: the 📎 attachment menu. Direct chats only (the photo/structured send paths are 1:1).
                             onAttachment = { type ->
-                                if (!isGroup) when (type) {
+                                // Group parity (item 4): attachments work in groups too — the pickers send through
+                                // NativeMediaSend / sendStructuredTo, which seal with the group Sender Keys for a group chat.
+                                when (type) {
                                     "camera" ->
                                         if (androidx.core.content.ContextCompat.checkSelfPermission(this@NativeUiActivity, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) launchCamera()
                                         else cameraPermission.launch(android.Manifest.permission.CAMERA)
@@ -565,29 +573,42 @@ class NativeUiActivity : FragmentActivity() {
                                     }.show()
                                 }
                             },
-                            typingLabel = if (isGroup) "" else NativeTyping.labelFor(typing[current.id]),
+                            typingLabel = if (isGroup) NativeTyping.groupLabelFrom(groupTyping[current.id]) else NativeTyping.labelFor(typing[current.id]),
                             onDraft = { text ->
-                                if (!isGroup) { if (text.isBlank()) typingSender.stop() else typingSender.typed() }
+                                // Group parity: the typingSender announces typing in a group (groupId frame) or 1:1 (peerId).
+                                if (text.isBlank()) typingSender.stop() else typingSender.typed()
                                 // Item 4 link previews: start fetching the preview for a link as it is typed, so Send
                                 // can attach it without waiting (NativeLinkPreview.takeForSend).
                                 NativeLinkPreview.prefetchFromText(text)
                             },
                             // Item 4 reactions: seal + send over the native socket, off the main thread (direct chats only).
                             onReact = { messageId, emoji ->
-                                // "" means toggle-off / remove (sendReaction takes null); anything else adds/updates.
-                                if (!isGroup) Thread({
-                                    try { NativeSend.sendReaction(applicationContext, current.id, messageId, emoji.ifEmpty { null }) } catch (ignored: Throwable) { /* best-effort */ }
+                                // "" means toggle-off / remove (null emoji). Group parity (item 4): a group reaction travels
+                                // as a sealed ctl: control (NativeGroupSend.sendGroupReaction); a direct one as message:reaction.
+                                val e = emoji.ifEmpty { null }
+                                Thread({
+                                    try {
+                                        if (isGroup) NativeGroupSend.sendGroupReaction(applicationContext, current.id, messageId, e)
+                                        else NativeSend.sendReaction(applicationContext, current.id, messageId, e)
+                                    } catch (ignored: Throwable) { /* best-effort */ }
                                 }, "native-react").start()
                             },
                             // Item 4 edit/delete: seal+PUT the edit, or send the delete-for-everyone, off the main thread.
+                            // Group parity: edits PUT the group message endpoint, deletes DELETE it (NativeGroupSend).
                             onEdit = { messageId, newText ->
-                                if (!isGroup) Thread({
-                                    try { NativeSend.editMessage(applicationContext, current.id, messageId, newText) } catch (ignored: Throwable) { /* best-effort */ }
+                                Thread({
+                                    try {
+                                        if (isGroup) NativeGroupSend.editGroupMessage(applicationContext, current.id, messageId, newText)
+                                        else NativeSend.editMessage(applicationContext, current.id, messageId, newText)
+                                    } catch (ignored: Throwable) { /* best-effort */ }
                                 }, "native-edit").start()
                             },
                             onDelete = { messageId ->
-                                if (!isGroup) Thread({
-                                    try { NativeSend.deleteForEveryone(applicationContext, messageId) } catch (ignored: Throwable) { /* best-effort */ }
+                                Thread({
+                                    try {
+                                        if (isGroup) NativeGroupSend.deleteGroupMessage(applicationContext, current.id, messageId)
+                                        else NativeSend.deleteForEveryone(applicationContext, messageId)
+                                    } catch (ignored: Throwable) { /* best-effort */ }
                                 }, "native-delete").start()
                             },
                             // Item 4 forwarding: open the chat picker for this message.
@@ -596,8 +617,11 @@ class NativeUiActivity : FragmentActivity() {
                             // (the server enforces sender-only + the 24h window, so a non-deletable one is simply ignored).
                             onForwardMany = { list -> if (list.isNotEmpty()) forwardingMessages = list },
                             onDeleteMany = { ids ->
-                                if (!isGroup && ids.isNotEmpty()) Thread({
-                                    for (id in ids) try { NativeSend.deleteForEveryone(applicationContext, id) } catch (ignored: Throwable) { /* best-effort */ }
+                                if (ids.isNotEmpty()) Thread({
+                                    for (id in ids) try {
+                                        if (isGroup) NativeGroupSend.deleteGroupMessage(applicationContext, current.id, id)
+                                        else NativeSend.deleteForEveryone(applicationContext, id)
+                                    } catch (ignored: Throwable) { /* best-effort */ }
                                 }, "native-delete-many").start()
                             },
                             // Item 4 disappearing: set this chat's timer — record it and tell the peer (chat:disappearing).

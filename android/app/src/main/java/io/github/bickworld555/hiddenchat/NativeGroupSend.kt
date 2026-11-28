@@ -2,43 +2,58 @@ package io.github.bickworld555.hiddenchat
 
 import android.content.Context
 import io.github.bickworld555.hiddenchat.core.Json
+import io.github.bickworld555.hiddenchat.core.crypto.CryptoCore
 import io.github.bickworld555.hiddenchat.core.crypto.CryptoCores
 import io.github.bickworld555.hiddenchat.core.store.NativeStore
 import java.util.UUID
 
 /**
- * Fully-native outgoing GROUP TEXT send (Stage 1) — a faithful Kotlin port of the web group send path
- * (src/e2e/client.js `sendGroupContent`): fetch the group's members + each member's SIGNED device list, verify + trust
- * every list (reusing [NativeSend.trustedDevices] — the same verify / pin / rollback-refuse as a 1:1 send), seal with
- * the native Sender Keys core ([io.github.bickworld555.hiddenchat.core.crypto.CryptoCore.encryptGroup]), build the
- * `e2e2:text|{v,sd,mh,g,x?}` group envelope (src/e2e/envelope.js), POST it to `/api/v1/groups/<id>/messages`, then
- * `confirmGroupSend` so the sender-key distribution stops being attached. The counterpart of the existing native group
- * RECEIVE ([io.github.bickworld555.hiddenchat.core.NativeInbox.openGroup] → `decryptGroup`, persisted by
- * [NativeDelivery]).
+ * Fully-native outgoing GROUP sends — a faithful Kotlin port of the web group path (src/e2e/client.js
+ * `sendGroupContent`): fetch the group's members + each member's SIGNED device list, verify + trust every list (reusing
+ * [NativeSend.trustedDevices] — the same verify / pin / rollback-refuse as a 1:1 send), seal with the native Sender
+ * Keys core ([CryptoCore.encryptGroup]), build the `e2e2:text|{v,sd,…}` group envelope (src/e2e/envelope.js), POST it to
+ * `/api/v1/groups/<id>/messages` (or PUT/DELETE for edits/deletes), then `confirmGroupSend`. The counterpart of the
+ * native group RECEIVE ([io.github.bickworld555.hiddenchat.core.NativeInbox.openGroup] → `decryptGroup`, persisted by
+ * [NativeDelivery]; group reactions/edits/deletes applied by [NativeGroupControl] / [NativeForegroundSocket]).
+ *
+ * Text (Stage 1) is joined here by media/attachments, structured payloads, reactions (sent as a sealed `ctl:` control,
+ * since the server has no group-reaction endpoint), edits and deletes — the group half of checklist item 4.
  *
  * SECURITY-CRITICAL but the crypto itself is the already-unit-tested `encryptGroup`; this only orchestrates it exactly
- * like the web. Returns false (so the native UI falls back to the WebView group send, which keeps a keys-missing
- * message pending) when the core is off, this device is not yet in its own trusted list, a member still has no trusted
- * keys, or the server refuses — nothing readable is ever sent.
+ * like the web. Every seal+post returns false (so the native UI falls back to the WebView group send, which keeps a
+ * keys-missing message pending) when the core is off, this device is not yet in its own trusted list, a member still
+ * has no trusted keys, or the server refuses — nothing readable is ever sent.
  */
 object NativeGroupSend {
-    /** Seal [text] to the group [chatId] ("group:<id>") and POST it; true only once the server has stored it. */
-    fun sendGroupText(context: Context, chatId: String, text: String, replyToId: String? = null, forwarded: Boolean = false): Boolean {
-        if (!chatId.startsWith("group:")) return false
-        val groupId = chatId.removePrefix("group:")
-        val core = CryptoCores.current() ?: return false
-        val session = RelaySession.read(context) ?: return false
-        val meUserId = session.userId ?: return false
-        val meDeviceId = RelaySession.deviceId(context) ?: return false
-        val server = NativeServer.from(context) ?: return false
-        val store = NativeStore.get(context) ?: return false
+    /** A resolved, verified group send context: this account's identity + every member's trusted device ids. */
+    private class Ctx(
+        val groupId: String,
+        val meUserId: String,
+        val meDeviceId: String,
+        val core: CryptoCore,
+        val server: NativeServer,
+        val store: NativeStore,
+        val memberDevices: LinkedHashMap<String, List<String>>,
+    )
 
-        // The group's members + every member's signed device list (plural `signedLists`, keyed by user — unlike the 1:1
-        // `signedList`). Verify + trust each with the SAME machinery a direct send uses, so the server cannot inject a
-        // device into any member.
-        val res = server.getJson("/api/v1/e2e/groups/${enc(groupId)}/devices") ?: return false
-        val members = Json.list(res["members"])?.mapNotNull { Json.string(it) } ?: return false
-        val deviceMap = Json.map(res["devices"]) ?: return false
+    /**
+     * Resolve + verify the group's member devices. null when this device must defer to the WebView (strict end-to-end):
+     * the core is off, no session/server/store, this device is not yet in its own trusted list, or a member still has
+     * no device with keys (the web throws GroupKeysMissing and holds the message; here the caller falls back).
+     */
+    private fun context(context: Context, chatId: String): Ctx? {
+        if (!chatId.startsWith("group:")) return null
+        val groupId = chatId.removePrefix("group:")
+        val core = CryptoCores.current() ?: return null
+        val session = RelaySession.read(context) ?: return null
+        val meUserId = session.userId ?: return null
+        val meDeviceId = RelaySession.deviceId(context) ?: return null
+        val server = NativeServer.from(context) ?: return null
+        val store = NativeStore.get(context) ?: return null
+
+        val res = server.getJson("/api/v1/e2e/groups/${enc(groupId)}/devices") ?: return null
+        val members = Json.list(res["members"])?.mapNotNull { Json.string(it) } ?: return null
+        val deviceMap = Json.map(res["devices"]) ?: return null
         val signedLists = Json.map(res["signedLists"])
         val memberDevices = LinkedHashMap<String, List<String>>()
         for ((userId, listAny) in deviceMap) {
@@ -48,47 +63,147 @@ object NativeGroupSend {
                 .mapNotNull { Json.string(Json.map(it)?.get("deviceId")) }
             if (ids.isNotEmpty()) memberDevices[userId] = ids
         }
-        // Strict end-to-end: never send while this device is not in its own trusted list, or while any member still has
-        // no device with keys (the web throws GroupKeysMissing and holds the message; here we defer to the WebView path).
         val meListed = memberDevices[meUserId]?.contains(meDeviceId) == true
         val missing = members.any { memberDevices[it].isNullOrEmpty() }
-        if (!meListed || missing) return false
+        if (!meListed || missing) return null
+        return Ctx(groupId, meUserId, meDeviceId, core, server, store, memberDevices)
+    }
 
-        val inner = linkedMapOf<String, Any?>("c" to text)
-        if (!replyToId.isNullOrEmpty()) inner["r"] = replyToId        // item 4 replies: same inner `r` the web uses
-        if (forwarded) inner["fw"] = 1                                 // item 4 forwarding: same `fw` flag the web uses
-
+    /** Seal [inner] with the group's Sender Key → the `e2e2:text` envelope + its keyId (for confirmGroupSend), or null. */
+    private fun seal(ctx: Ctx, inner: Map<String, Any?>): Pair<String, String>? {
         val claim: (String, List<String>) -> List<Any?> = { userId, ids ->
-            val r = server.postJson("/api/v1/e2e/users/${enc(userId)}/bundles", linkedMapOf<String, Any?>("deviceIds" to ids))
+            val r = ctx.server.postJson("/api/v1/e2e/users/${enc(userId)}/bundles", linkedMapOf<String, Any?>("deviceIds" to ids))
             Json.list(r?.get("bundles")) ?: emptyList()
         }
         val sealed = try {
-            core.encryptGroup(groupId, meUserId, meDeviceId, memberDevices, Json.stringify(inner), claim)
-        } catch (failed: Throwable) { return false }
-        val body = Json.map(sealed["body"]) ?: return false
-        val keyId = Json.string(sealed["keyId"]) ?: return false
-        // buildEnvelope(routing="text", { sd, ...body }) → e2e2:text|{v:2, sd, mh, g, x?} (src/e2e/envelope.js).
-        val envBody = linkedMapOf<String, Any?>("v" to 2, "sd" to meDeviceId)
+            ctx.core.encryptGroup(ctx.groupId, ctx.meUserId, ctx.meDeviceId, ctx.memberDevices, Json.stringify(inner), claim)
+        } catch (failed: Throwable) { return null }
+        val body = Json.map(sealed["body"]) ?: return null
+        val keyId = Json.string(sealed["keyId"]) ?: return null
+        val envBody = linkedMapOf<String, Any?>("v" to 2, "sd" to ctx.meDeviceId)
         for ((k, v) in body) envBody[k] = v
-        val envelope = "e2e2:text|" + Json.stringify(envBody)
+        return ("e2e2:text|" + Json.stringify(envBody)) to keyId
+    }
 
-        // Name the message ourselves (the server accepts a UUID `id`) so the optimistic echo uses the final id and the
-        // server's own group:message broadcast back to this account de-dupes against it by id.
-        val messageId = UUID.randomUUID().toString()
-        val result = server.postJson("/api/v1/groups/${enc(groupId)}/messages", linkedMapOf<String, Any?>("id" to messageId, "content" to envelope))
+    /** POST a sealed group message with a caller-named [messageId]; confirm the Sender Key on success. */
+    private fun post(ctx: Ctx, messageId: String, envelope: String, keyId: String): Boolean {
+        val result = ctx.server.postJson("/api/v1/groups/${enc(ctx.groupId)}/messages", linkedMapOf<String, Any?>("id" to messageId, "content" to envelope))
         if (result == null || result["error"] != null || Json.string(result["id"]) == null) return false
-        core.confirmGroupSend(groupId, keyId)
+        ctx.core.confirmGroupSend(ctx.groupId, keyId)
+        return true
+    }
 
-        // Optimistic local echo so the group conversation shows the sent message at once (keyed by the "group:<id>" chat
-        // id, matching the received-message + mirrored-list scheme).
+    private fun nowTime(ts: Long) = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(ts)).lowercase(java.util.Locale.US)
+
+    /** Seal [text] to the group [chatId] ("group:<id>") and POST it; true only once the server has stored it. */
+    fun sendGroupText(context: Context, chatId: String, text: String, replyToId: String? = null, forwarded: Boolean = false): Boolean {
+        val ctx = context(context, chatId) ?: return false
+        val inner = linkedMapOf<String, Any?>("c" to text)
+        if (!replyToId.isNullOrEmpty()) inner["r"] = replyToId          // item 4 replies: same inner `r` the web uses
+        if (forwarded) inner["fw"] = 1                                   // item 4 forwarding: same `fw` flag the web uses
+        val (envelope, keyId) = seal(ctx, inner) ?: return false
+        val messageId = UUID.randomUUID().toString()
+        if (!post(ctx, messageId, envelope, keyId)) return false
         val ts = System.currentTimeMillis()
-        val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(ts)).lowercase(java.util.Locale.US)
         try {
-            store.addMessage(chatId, messageId, true, text, time, ts)
-            store.raiseStatusById(messageId, "sent")
-            if (!replyToId.isNullOrEmpty()) store.setReplyTo(chatId, messageId, replyToId)
-            if (forwarded) store.setForwarded(messageId)
+            ctx.store.addMessage(chatId, messageId, true, text, nowTime(ts), ts)
+            ctx.store.raiseStatusById(messageId, "sent")
+            if (!replyToId.isNullOrEmpty()) ctx.store.setReplyTo(chatId, messageId, replyToId)
+            if (forwarded) ctx.store.setForwarded(messageId)
         } catch (ignored: Throwable) { /* echo only */ }
+        return true
+    }
+
+    /**
+     * Group media/attachment (SEND): the attachment reference ("media:…"/"emedia:…"/"voice:…"/"viewonce:…") sealed as
+     * the inner `c` with the group Sender Keys, with the carried preview thumbnail (`th`) and optional reply (`r`), POSTed
+     * like a text group message. The counterpart receive already renders group media (NativeDelivery). Mirrors the direct
+     * [NativeSend.sendMedia].
+     */
+    fun sendGroupMedia(context: Context, chatId: String, content: String, thumb: String?, replyToId: String? = null): Boolean {
+        val ctx = context(context, chatId) ?: return false
+        val inner = linkedMapOf<String, Any?>()
+        if (!thumb.isNullOrEmpty()) inner["th"] = thumb
+        inner["c"] = content
+        if (!replyToId.isNullOrEmpty()) inner["r"] = replyToId
+        val (envelope, keyId) = seal(ctx, inner) ?: return false
+        val messageId = UUID.randomUUID().toString()
+        if (!post(ctx, messageId, envelope, keyId)) return false
+        val ts = System.currentTimeMillis()
+        try {
+            ctx.store.addMessage(chatId, messageId, true, "", nowTime(ts), ts)
+            ctx.store.setMedia(messageId, "photo", thumb ?: "", 0, content)
+            ctx.store.raiseStatusById(messageId, "sent")
+            if (!replyToId.isNullOrEmpty()) ctx.store.setReplyTo(chatId, messageId, replyToId)
+        } catch (ignored: Throwable) { /* echo only */ }
+        return true
+    }
+
+    /**
+     * Group structured attachment (SEND): a `location:`/`contact:` content string sealed as the inner `c` like text, but
+     * the optimistic echo shows the MessagePreview label ("📍 Location"/"👤 Contact"). Mirrors [NativeSend.sendStructured].
+     */
+    fun sendGroupStructured(context: Context, chatId: String, content: String, replyToId: String? = null): Boolean {
+        val ctx = context(context, chatId) ?: return false
+        val inner = linkedMapOf<String, Any?>("c" to content)
+        if (!replyToId.isNullOrEmpty()) inner["r"] = replyToId
+        val (envelope, keyId) = seal(ctx, inner) ?: return false
+        val messageId = UUID.randomUUID().toString()
+        if (!post(ctx, messageId, envelope, keyId)) return false
+        val ts = System.currentTimeMillis()
+        try {
+            ctx.store.addMessage(chatId, messageId, true, MessagePreview.of(content), nowTime(ts), ts)
+            ctx.store.raiseStatusById(messageId, "sent")
+            if (!replyToId.isNullOrEmpty()) ctx.store.setReplyTo(chatId, messageId, replyToId)
+        } catch (ignored: Throwable) { /* echo only */ }
+        return true
+    }
+
+    /**
+     * Group reaction (SEND): the server has no group-reaction endpoint, so a reaction travels as a sealed CONTROL — a
+     * normal group message whose decrypted content is `ctl:{op:react,t,g,at,e}` (src/e2e/lifecycle.js controlContent).
+     * Every member decrypts it and applies it to their own copy ([NativeGroupControl]); the web applies it the same way
+     * (applyGroupControl). [emoji] null/empty removes this account's reaction. Applied locally at once.
+     */
+    fun sendGroupReaction(context: Context, chatId: String, messageId: String, emoji: String?): Boolean {
+        val ctx = context(context, chatId) ?: return false
+        val control = linkedMapOf<String, Any?>(
+            "op" to "react", "t" to messageId, "g" to ctx.groupId, "at" to System.currentTimeMillis(),
+            "e" to (emoji?.takeIf { it.isNotEmpty() }),
+        )
+        val (envelope, keyId) = seal(ctx, linkedMapOf<String, Any?>("c" to ("ctl:" + Json.stringify(control)))) ?: return false
+        if (!post(ctx, UUID.randomUUID().toString(), envelope, keyId)) return false
+        try { ctx.store.addReaction(messageId, ctx.meUserId, emoji?.takeIf { it.isNotEmpty() }) } catch (ignored: Throwable) { /* local echo */ }
+        return true
+    }
+
+    /**
+     * Group edit (SEND): seal the new text with the group Sender Keys and PUT it to the message's group endpoint
+     * (server/parity.mjs → broadcasts `group:message-edited`). Only text, only the author, within the edit window — the
+     * server enforces this and returns an error otherwise. Applied locally at once. Mirrors [NativeSend.editMessage].
+     */
+    fun editGroupMessage(context: Context, chatId: String, messageId: String, newText: String): Boolean {
+        val ctx = context(context, chatId) ?: return false
+        val (envelope, keyId) = seal(ctx, linkedMapOf<String, Any?>("c" to newText)) ?: return false
+        val result = ctx.server.putJson("/api/v1/groups/${enc(ctx.groupId)}/messages/${enc(messageId)}", linkedMapOf<String, Any?>("content" to envelope))
+        if (result == null || result["error"] != null) return false
+        ctx.core.confirmGroupSend(ctx.groupId, keyId)
+        try { ctx.store.editMessageText(messageId, newText) } catch (ignored: Throwable) { /* local echo */ }
+        return true
+    }
+
+    /**
+     * Group delete-for-everyone (SEND): DELETE the message's group endpoint (server broadcasts `group:message-deleted`).
+     * The server enforces author-within-window or group-admin; a rejection leaves the message intact. The placeholder is
+     * shown locally at once (optimistic — matching the direct path's confirmed delete).
+     */
+    fun deleteGroupMessage(context: Context, chatId: String, messageId: String): Boolean {
+        if (!chatId.startsWith("group:")) return false
+        val groupId = chatId.removePrefix("group:")
+        val server = NativeServer.from(context) ?: return false
+        val status = server.deletePath("/api/v1/groups/${enc(groupId)}/messages/${enc(messageId)}")
+        if (status < 200 || status >= 300) return false
+        try { NativeStore.get(context)?.markDeleted(messageId) } catch (ignored: Throwable) { /* local echo */ }
         return true
     }
 

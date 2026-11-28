@@ -27,6 +27,11 @@ object NativeTyping {
     /** peerId → "typing" | "recording", observed by the native conversation screen (empty string label when absent). */
     val activity: StateFlow<Map<String, String>> = _activity.asStateFlow()
 
+    // Group parity (item 4): who is typing/recording in each group, groupChatId ("group:<id>") → (userId → name|kind),
+    // so the native group conversation can show "Alice is typing…". Expiry keyed by "$groupChatId|$userId".
+    private val _groupActivity = MutableStateFlow<Map<String, Map<String, Pair<String, String>>>>(emptyMap())
+    val groupActivity: StateFlow<Map<String, Map<String, Pair<String, String>>>> = _groupActivity.asStateFlow()
+
     /** Records (or clears, when [kind] is null) one peer's current activity and (re)arms its expiry. */
     @Synchronized
     fun note(peerId: String, kind: String?) {
@@ -39,12 +44,31 @@ object NativeTyping {
         expiry[peerId] = scheduler.schedule({ note(peerId, null) }, EXPIRES_MS, TimeUnit.MILLISECONDS)
     }
 
-    /** Clears every peer's activity (e.g. when the native socket is handed back to the WebView). */
+    /** Records (or clears, when [kind] is null) one group member's activity under [groupChatId] and (re)arms its expiry. */
+    @Synchronized
+    fun noteGroup(groupChatId: String, userId: String, name: String, kind: String?) {
+        val key = "$groupChatId|$userId"
+        expiry.remove(key)?.cancel(false)
+        val groups = _groupActivity.value
+        val members = groups[groupChatId] ?: emptyMap()
+        if (kind == null) {
+            if (members.containsKey(userId)) {
+                val next = members - userId
+                _groupActivity.value = if (next.isEmpty()) groups - groupChatId else groups + (groupChatId to next)
+            }
+            return
+        }
+        _groupActivity.value = groups + (groupChatId to (members + (userId to (name to kind))))
+        expiry[key] = scheduler.schedule({ noteGroup(groupChatId, userId, name, null) }, EXPIRES_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /** Clears every peer's and group's activity (e.g. when the native socket is handed back to the WebView). */
     @Synchronized
     fun clear() {
         expiry.values.forEach { it.cancel(false) }
         expiry.clear()
         if (_activity.value.isNotEmpty()) _activity.value = emptyMap()
+        if (_groupActivity.value.isNotEmpty()) _groupActivity.value = emptyMap()
     }
 
     /** The label for one activity kind, or "" — "typing…" / "recording audio…" (src/typing.js activityLabel). */
@@ -52,6 +76,20 @@ object NativeTyping {
         "recording" -> "recording audio…"
         "typing" -> "typing…"
         else -> ""
+    }
+
+    /** The group header line for who is typing/recording, or "" — "Alice is typing…" / "Alice, Bob are typing…". */
+    fun groupLabelFrom(typers: Map<String, Pair<String, String>>?): String {
+        val people = typers?.values?.toList().orEmpty()
+        return when (people.size) {
+            0 -> ""
+            1 -> {
+                val (name, kind) = people[0]
+                if (kind == "recording") "$name is recording audio…" else "$name is typing…"
+            }
+            2 -> "${people[0].first}, ${people[1].first} are typing…"
+            else -> "${people[0].first} and ${people.size - 1} others are typing…"
+        }
     }
 
     /** Schedules [action] once after [delayMs]; used by [NativeTypingSender] for its refresh/idle timers. */
@@ -66,7 +104,10 @@ object NativeTyping {
  * src/typing.js createActivitySender for the typing kind (the native composer has no voice-note recording yet). Frames
  * go out over [send]; the caller wires that to the native-owned socket, so it is inert unless native owns the socket.
  */
-class NativeTypingSender(private val peerId: String, private val send: (org.json.JSONObject) -> Boolean) {
+class NativeTypingSender(private val chatId: String, private val send: (org.json.JSONObject) -> Boolean) {
+    // A group chat ("group:<id>") announces typing with a `groupId`; a direct chat with a `peerId` (src/typing.js).
+    private val group = chatId.startsWith("group:")
+    private val targetId = if (group) chatId.removePrefix("group:") else chatId
     private val lock = Any()
     private var active = false
     private var sentAt = 0L
@@ -94,7 +135,8 @@ class NativeTypingSender(private val peerId: String, private val send: (org.json
     }
 
     private fun emit(on: Boolean) {
-        val frame = org.json.JSONObject().put("type", "presence:typing").put("peerId", peerId).put("active", on)
+        val frame = org.json.JSONObject().put("type", "presence:typing").put("active", on)
+        if (group) frame.put("groupId", targetId) else frame.put("peerId", targetId)
         if (on) frame.put("kind", "typing")
         try { send(frame) } catch (ignored: Throwable) { /* best-effort presence */ }
     }
